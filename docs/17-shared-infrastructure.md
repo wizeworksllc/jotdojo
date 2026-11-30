@@ -148,7 +148,7 @@ All four services send traces to WizeLens Cloud (`app.wizelens.com`, project
 `jotdojo`), send-only: in production nothing serves a dashboard. Each service
 has its own ingest key (`wl_ik_…`), so one can be revoked without the others.
 The release reads `WIZELENS-KEY-<SERVICE>` and each Deployment maps its own to
-`WIZELENS_HUB_TOKEN`:
+`WIZELENS_TOKEN`:
 
 ```
 az keyvault secret set --vault-name kv-jotdojo-prod-cus --name wizelens-key-web --value 'wl_ik_...'

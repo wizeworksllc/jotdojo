@@ -50,7 +50,7 @@ spec:
           env:
             # This service's own WizeLens ingest key. Optional: a missing key
             # leaves the pod running and untraced in the cloud.
-            - name: WIZELENS_HUB_TOKEN
+            - name: WIZELENS_TOKEN
               valueFrom:
                 secretKeyRef: { name: jotacular-secrets, key: WIZELENS_KEY_WORKER, optional: true }
             # The smallest share. The worker processes one batch at a time, and a
