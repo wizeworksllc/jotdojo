@@ -1,6 +1,6 @@
 // WizeLens: one trace per claimed batch, with the provider calls inside it. On in
 // development; in production only with WIZELENS_ENABLED=true, then send-only to
-// WIZELENS_HUB. Off in the smoke suites. Queries are spans too.
+// WIZELENS_ENDPOINT. Off in the smoke suites. Queries are spans too.
 import { createWizeLens, instrumentDrizzle, type WizeLens } from "@wizeworks/lens-node";
 
 const SERVICE = "jotdojo-worker";
@@ -12,10 +12,10 @@ const enabled = process.env.NODE_ENV === "development"
 function start(): WizeLens {
   try {
     // No dashboard: the worker has no HTTP listener to serve one from.
-    return createWizeLens({ serviceName: SERVICE, enabled, dashboard: false });
+    return createWizeLens({ service: SERVICE, enabled, dashboard: false });
   } catch (err) {
     console.warn("[wizelens] tracing did not start", err);
-    return createWizeLens({ serviceName: SERVICE, enabled: false });
+    return createWizeLens({ service: SERVICE, enabled: false });
   }
 }
 

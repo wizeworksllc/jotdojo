@@ -1,5 +1,5 @@
 // WizeLens: request tracing. On in development (dashboard at /_wizelens); in
-// production only with WIZELENS_ENABLED=true, and then send-only to WIZELENS_HUB.
+// production only with WIZELENS_ENABLED=true, and then send-only to WIZELENS_ENDPOINT.
 // Off in the smoke suites. Queries are spans too.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createWizeLens, instrumentDrizzle, type WizeLens } from "@wizeworks/lens-node";
@@ -12,10 +12,10 @@ const enabled = process.env.NODE_ENV === "development"
 /** Tracing is not worth an outage: a failure to start is logged and the server runs untraced. */
 function start(): WizeLens {
   try {
-    return createWizeLens({ serviceName: SERVICE, enabled });
+    return createWizeLens({ service: SERVICE, enabled });
   } catch (err) {
     console.warn("[wizelens] tracing did not start", err);
-    return createWizeLens({ serviceName: SERVICE, enabled: false });
+    return createWizeLens({ service: SERVICE, enabled: false });
   }
 }
 

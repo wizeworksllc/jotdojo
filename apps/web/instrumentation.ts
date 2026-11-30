@@ -2,7 +2,7 @@ import type { Instrumentation } from "next";
 
 // WizeLens: one trace per request, with Next's spans and every query inside. On in
 // development (dashboard at /_wizelens); in production only with WIZELENS_ENABLED=true,
-// then send-only to WIZELENS_HUB.
+// then send-only to WIZELENS_ENDPOINT.
 const ENABLED = process.env.NODE_ENV === "development" || process.env.WIZELENS_ENABLED === "true";
 
 /** Node.js runtime only. The import sits INSIDE the runtime check, so the edge build drops it. */
@@ -12,7 +12,7 @@ export async function register() {
     try {
       const { registerWizeLens } = await import("@wizeworks/lens-node/next");
       const { instrumentDrizzle } = await import("@wizeworks/lens-node");
-      const wizelens = registerWizeLens({ serviceName: "jotdojo-web", enabled: true });
+      const wizelens = registerWizeLens({ service: "jotdojo-web", enabled: true });
       // packages/db calls this once its pool exists, so queries become spans.
       (globalThis as { __wizelensDb?: (db: unknown) => void }).__wizelensDb = (db) => {
         try {

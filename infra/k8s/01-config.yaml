@@ -162,9 +162,9 @@ data:
   # --- tracing (WizeLens) ---------------------------------------------------
   # All four services send traces to WizeLens Cloud, send-only: with
   # NODE_ENV=production nothing serves a dashboard. Each Deployment maps its own
-  # WIZELENS_KEY_<SERVICE> to WIZELENS_HUB_TOKEN; a missing key never stops a pod.
+  # WIZELENS_KEY_<SERVICE> to WIZELENS_TOKEN; a missing key never stops a pod.
   WIZELENS_ENABLED: 'true'
-  WIZELENS_HUB: 'https://app.wizelens.com'
+  WIZELENS_ENDPOINT: 'https://app.wizelens.com'
   WIZELENS_SAMPLE_RATE: '0.25'
 
   # --- worker tuning -------------------------------------------------------
