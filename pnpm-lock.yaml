@@ -44,8 +44,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/storage
       '@wizeworks/lens-node':
-        specifier: 1.0.0-rc.1
-        version: 1.0.0-rc.1
+        specifier: 1.0.0-rc.2
+        version: 1.0.0-rc.2
       fastify:
         specifier: ^5.12.5
         version: 5.12.7
@@ -72,8 +72,8 @@ importers:
         specifier: ^1.32.0
         version: 1.32.1(zod@3.25.76)
       '@wizeworks/lens-node':
-        specifier: 1.0.0-rc.1
-        version: 1.0.0-rc.1
+        specifier: 1.0.0-rc.2
+        version: 1.0.0-rc.2
       sharp:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@22.20.1)
@@ -109,11 +109,11 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ink-render
       '@wizeworks/lens-node':
-        specifier: 1.0.0-rc.1
-        version: 1.0.0-rc.1
+        specifier: 1.0.0-rc.2
+        version: 1.0.0-rc.2
       '@wizeworks/lens-react':
-        specifier: 1.0.0-rc.1
-        version: 1.0.0-rc.1(react@19.2.8)
+        specifier: 1.0.0-rc.2
+        version: 1.0.0-rc.2(react@19.2.8)
       '@wizeworks/silicaui-react':
         specifier: ^0.55.0
         version: 0.55.0(@types/react@19.2.18)(@wizeworks/silicaui@0.55.0(tailwindcss@4.3.3))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -197,8 +197,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/vision
       '@wizeworks/lens-node':
-        specifier: 1.0.0-rc.1
-        version: 1.0.0-rc.1
+        specifier: 1.0.0-rc.2
+        version: 1.0.0-rc.2
       fastify:
         specifier: ^5.12.5
         version: 5.12.7
@@ -1462,23 +1462,23 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@wizeworks/lens-browser@1.0.0-rc.1':
-    resolution: {integrity: sha512-VU4jWFiF0SP5aXS9zlDOap49+ZtCF/6ngguuiFGF53L6zOOaIf2uht/qKsipsGXak0VQnnFZWS1nNL/v6QJKZQ==}
+  '@wizeworks/lens-browser@1.0.0-rc.2':
+    resolution: {integrity: sha512-lLVK1wCiwiaSlXkG50BeIYw9Ms6Q92o34hNML3rW2SZ4pXf3EEcKXHl6ZFqM+jElnhj36eeNr/YYOXJR7vijkA==}
 
-  '@wizeworks/lens-core@1.0.0-rc.1':
-    resolution: {integrity: sha512-s4HQ5YLE3VcEfVPtGBZzO9JNNrFDngITvv4VrwGDx8SqEEjTItIP3wcubuXwYHOSn4jVU1fbyTOnSjGAHPqgFQ==}
+  '@wizeworks/lens-core@1.0.0-rc.2':
+    resolution: {integrity: sha512-rNh9Nr9GUfSmu3Kpe/9LX984UvQPf2C71xgJka+DyZHI+iLGkeNqdKrfwY+MLB8+6ZD/e/hQlXg4MyetflFoPQ==}
 
-  '@wizeworks/lens-node@1.0.0-rc.1':
-    resolution: {integrity: sha512-NxQtWkGb6r70yT5+JOmeIrjE2Q0T/1phBPLSteYSLaOKEExJKHTejGw8iiKBnRWCL6yGlOKJO4E+E68/uRITHQ==}
+  '@wizeworks/lens-node@1.0.0-rc.2':
+    resolution: {integrity: sha512-PFEDwJfdq853WoCQzF2cvAHFt1lCF1sXeaCmLIeHWM1m9uu9kJE0Pz/iDAcoIZbTd+kNNtENuvIkN4MRAJpNSg==}
     engines: {node: '>=22.13'}
 
-  '@wizeworks/lens-react@1.0.0-rc.1':
-    resolution: {integrity: sha512-aKUoB0amYxAlLrfQONNXdq+IvMzNcKog2mKToscxlgp/cMDTpQljj2fxWC109wFpfAFwuOdNWMWjzg+L0Fpg4w==}
+  '@wizeworks/lens-react@1.0.0-rc.2':
+    resolution: {integrity: sha512-qD67lVjEvLTUM4k6b+xBhRu5Fv3PNjeADXvcbOazmuzoiLYoWXixK2xOaFrRLKDezWWbWtIRfElf6AMMm7oPTg==}
     peerDependencies:
       react: '>=18'
 
-  '@wizeworks/lens-ui@1.0.0-rc.1':
-    resolution: {integrity: sha512-0tsxlDywT7cuAP+dkuz7h2WfL3bcLuTqeL+ZP/S4mNlOLd6VrFfifJodNRHAlOLNOlvmyC6kSIPDx7Fo6m7kug==}
+  '@wizeworks/lens-ui@1.0.0-rc.2':
+    resolution: {integrity: sha512-WsudJWTr1/uAL18FIzuSP/vxdPR8B/9vnu+OURirGpt7TatuQqxgFcuvF06xLhwFb19Ie0ZHcbp8lZZjpJe9Zw==}
 
   '@wizeworks/silicaui-react@0.55.0':
     resolution: {integrity: sha512-+hKiyRnVwpkqB+iJzpZfwA1fxg5xvRcQvCAp+az4bH7/RXMn72rWsumZkwYjX+bTbRcOdPrZ2XSTluJXDz88sQ==}
@@ -4149,13 +4149,13 @@ snapshots:
   '@unrs/resolver-binding-win32-x64-msvc@1.12.2':
     optional: true
 
-  '@wizeworks/lens-browser@1.0.0-rc.1':
+  '@wizeworks/lens-browser@1.0.0-rc.2':
     dependencies:
-      '@wizeworks/lens-core': 1.0.0-rc.1
+      '@wizeworks/lens-core': 1.0.0-rc.2
 
-  '@wizeworks/lens-core@1.0.0-rc.1': {}
+  '@wizeworks/lens-core@1.0.0-rc.2': {}
 
-  '@wizeworks/lens-node@1.0.0-rc.1':
+  '@wizeworks/lens-node@1.0.0-rc.2':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.1(zod@4.6.7)
       '@opentelemetry/api': 1.9.1
@@ -4164,21 +4164,21 @@ snapshots:
       '@opentelemetry/instrumentation-undici': 0.33.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/resources': 2.12.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/sdk-trace-base': 2.12.0(@opentelemetry/api@1.9.1)
-      '@wizeworks/lens-browser': 1.0.0-rc.1
-      '@wizeworks/lens-core': 1.0.0-rc.1
-      '@wizeworks/lens-ui': 1.0.0-rc.1
+      '@wizeworks/lens-browser': 1.0.0-rc.2
+      '@wizeworks/lens-core': 1.0.0-rc.2
+      '@wizeworks/lens-ui': 1.0.0-rc.2
       zod: 4.6.7
     transitivePeerDependencies:
       - '@cfworker/json-schema'
       - supports-color
 
-  '@wizeworks/lens-react@1.0.0-rc.1(react@19.2.8)':
+  '@wizeworks/lens-react@1.0.0-rc.2(react@19.2.8)':
     dependencies:
-      '@wizeworks/lens-browser': 1.0.0-rc.1
-      '@wizeworks/lens-core': 1.0.0-rc.1
+      '@wizeworks/lens-browser': 1.0.0-rc.2
+      '@wizeworks/lens-core': 1.0.0-rc.2
       react: 19.2.8
 
-  '@wizeworks/lens-ui@1.0.0-rc.1': {}
+  '@wizeworks/lens-ui@1.0.0-rc.2': {}
 
   '@wizeworks/silicaui-react@0.55.0(@types/react@19.2.18)(@wizeworks/silicaui@0.55.0(tailwindcss@4.3.3))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
     dependencies:
