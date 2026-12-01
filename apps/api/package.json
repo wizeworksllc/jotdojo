@@ -14,7 +14,7 @@
   "dependencies": {
     "@jotacular/domain": "workspace:*",
     "@jotacular/storage": "workspace:*",
-    "@wizeworks/lens-node": "1.0.0-rc.1",
+    "@wizeworks/lens-node": "1.0.0-rc.2",
     "fastify": "^5.12.5",
     "tsx": "^4.19.2"
   },
