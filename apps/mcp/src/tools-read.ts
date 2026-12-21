@@ -5,17 +5,18 @@ import {
 } from "@jotacular/domain";
 import { viewNote } from "./view.js";
 import { parseWhen, describeWhen, renderChange, WHEN_HINT } from "./when.js";
-import { asText, reads, type Register } from "./tool-kit.js";
+import { asText, noteIdInput, reads, spaceIdInput, type Register } from "./tool-kit.js";
 
-/**
- * Reading. Seven tools, none of which changes anything.
- *
- * Descriptions say what a tool does and what it is for, and stop there. Which
- * tool a model should reach for first is not ours to assert: a description that
- * ranks its neighbours is prompt injection wearing a helpful face. Safety is
- * carried by annotations now. ADR-069.
- */
+/** Reading. No tool here changes anything, and no description ranks its neighbours: that
+ *  would steer the model. Annotations carry safety. ADR-069. */
 export function registerReadTools(t: Register, actor: Actor) {
+  registerFinding(t, actor);
+  registerPages(t, actor);
+  registerSpaces(t, actor);
+  registerComments(t, actor);
+}
+
+function registerFinding(t: Register, actor: Actor) {
   t("search_notes", {
     title: "Search notes",
     annotations: reads("Search notes"),
@@ -25,7 +26,7 @@ export function registerReadTools(t: Register, actor: Actor) {
       "each one was matched.",
     inputSchema: {
       query: z.string().describe("What to look for, in natural language or keywords"),
-      space_id: z.string().optional().describe("Restrict to one space; omit for the default space"),
+      space_id: spaceIdInput("Restrict to one space; omit for the default space"),
       since: z.string().optional().describe(`Only notes touched on or after this. ${WHEN_HINT}`),
       until: z.string().optional().describe("Only notes touched strictly before this."),
     },
@@ -60,9 +61,11 @@ export function registerReadTools(t: Register, actor: Actor) {
       "Read one Jotacular note in full, as markdown, with the provenance of every block: " +
       "whether it was typed, handwritten, spoken or photographed, and how confident the " +
       "reading of it is.",
-    inputSchema: { note_id: z.string().describe("The note id, from search_notes or list_notes") },
+    inputSchema: { note_id: noteIdInput() },
   }, async ({ note_id }: { note_id: string }) => asText(renderNote(await getNote(actor, note_id))));
+}
 
+function registerPages(t: Register, actor: Actor) {
   t("list_notes", {
     title: "List recent notes",
     annotations: reads("List recent notes"),
@@ -70,7 +73,7 @@ export function registerReadTools(t: Register, actor: Actor) {
       "The user's Jotacular notes in reverse-chronological order, newest first, with a " +
       "preview of each. Answers what somebody captured over a period.",
     inputSchema: {
-      space_id: z.string().optional().describe("Restrict to one space; omit for the default space"),
+      space_id: spaceIdInput("Restrict to one space; omit for the default space"),
       limit: z.number().int().min(1).max(100).optional().describe("How many notes; 25 by default"),
       since: z.string().optional().describe(`Only notes touched on or after this. ${WHEN_HINT}`),
       until: z.string().optional().describe("Only notes touched strictly before this."),
@@ -87,13 +90,7 @@ export function registerReadTools(t: Register, actor: Actor) {
     ).join("\n"));
   });
 
-  /**
-   * The one thing a transcript cannot carry. ADR-068.
-   *
-   * Arrows, boxes, a crossed-out line, a freehand table, a sketch of a room all
-   * come back as "handwritten, nothing legible on it", which is true and
-   * useless. We keep the strokes, so we can hand over the page itself.
-   */
+  /** The one thing a transcript cannot carry: arrows, boxes, a sketch. ADR-068. */
   t("view_note", {
     title: "Look at a note's handwriting",
     annotations: reads("Look at a note's handwriting"),
@@ -103,15 +100,12 @@ export function registerReadTools(t: Register, actor: Actor) {
       "tables, arrows, crossings-out and layout. It suits any page whose transcript is " +
       "empty, unhelpful or low confidence. The drawing is the record and the transcript " +
       "is a reading of it, so where they disagree the image is what happened.",
-    inputSchema: { note_id: z.string().describe("The note id, from search_notes or list_notes") },
+    inputSchema: { note_id: noteIdInput() },
   }, async ({ note_id }: { note_id: string }) => viewNote(actor, note_id));
+}
 
-  /**
-   * "Anything new?" -- a question nothing could answer before ADR-063.
-   *
-   * A page whose handwriting was finally read, or that somebody left a comment
-   * on, has changed in a way its position in a list cannot express.
-   */
+function registerSpaces(t: Register, actor: Actor) {
+  /** "Anything new?" A read page or a new comment does not show in a list's order. ADR-063. */
   t("changes_notes", {
     title: "What has changed",
     annotations: reads("What has changed"),
@@ -120,7 +114,7 @@ export function registerReadTools(t: Register, actor: Actor) {
       "left by people and by agents, handwriting that has finished being read. It reports " +
       "what happened and when, which is a different question from which notes are recent.",
     inputSchema: {
-      space_id: z.string().optional().describe("Restrict to one space; omit for the default space"),
+      space_id: spaceIdInput("Restrict to one space; omit for the default space"),
       since: z.string().optional().describe(`Only what happened on or after this. ${WHEN_HINT}`),
       until: z.string().optional().describe("Only what happened strictly before this."),
       limit: z.number().int().min(1).max(200).optional().describe("How many events; 50 by default"),
@@ -146,14 +140,16 @@ export function registerReadTools(t: Register, actor: Actor) {
     const spaces = await listSpaces(actor);
     return asText(spaces.map((s) => `- ${s.name} (${s.kind}, space ${s.id})`).join("\n") || "No spaces granted.");
   });
+}
 
+function registerComments(t: Register, actor: Actor) {
   t("list_note_comments", {
     title: "List comments on a note",
     annotations: reads("List comments on a note"),
     description:
       "Comments on a Jotacular note, oldest first, each attributed to the person or the " +
       "agent that left it.",
-    inputSchema: { note_id: z.string().describe("The note id, from search_notes or list_notes") },
+    inputSchema: { note_id: noteIdInput() },
   }, async ({ note_id }: { note_id: string }) => {
     const rows = await listNoteComments(actor, note_id);
     if (rows.length === 0) return asText("No comments on that note.");

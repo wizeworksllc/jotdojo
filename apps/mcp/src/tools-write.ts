@@ -2,21 +2,10 @@ import { z } from "zod";
 import {
   createNote, appendToNote, commentOnNote, defaultSpaceId, type Actor,
 } from "@jotacular/domain";
-import { asText, writes, type Register } from "./tool-kit.js";
+import { asText, noteIdInput, spaceIdInput, writes, type Register } from "./tool-kit.js";
 
-/**
- * Writing. Three tools, and not one of them can lose anything.
- *
- * There is no edit tool, on purpose. An agent adds notes, adds to notes, and
- * comments on notes; replacing what a person wrote is not on the surface at
- * all, so "an agent cannot overwrite your words" is a property of the server
- * rather than a promise about it. ADR-070.
- *
- * The old descriptions also ranked each other -- "PREFER THIS", "almost always
- * the wrong tool" -- which was honest and is now disallowed: a description that
- * steers a model away from its neighbours is indistinguishable from one that
- * steers it anywhere else. Annotations carry that now. ADR-069.
- */
+/** Writing. There is no edit tool on purpose: an agent adds and comments, and can never
+ *  overwrite what a person wrote. ADR-070. Descriptions do not rank each other. ADR-069. */
 export function registerWriteTools(t: Register, actor: Actor) {
   t("comment_on_note", {
     title: "Comment on a note",
@@ -26,7 +15,7 @@ export function registerWriteTools(t: Register, actor: Actor) {
       "is how something gets said about a page without changing what the person wrote. It " +
       "is attributed to this connection and sits alongside comments left by people.",
     inputSchema: {
-      note_id: z.string().describe("The note id, from search_notes or list_notes"),
+      note_id: noteIdInput(),
       body: z.string().describe("The comment, as markdown"),
     },
   }, async ({ note_id, body }: { note_id: string; body: string }) => {
@@ -42,7 +31,7 @@ export function registerWriteTools(t: Register, actor: Actor) {
       "is attributed to this connection.",
     inputSchema: {
       text: z.string().describe("The note body, as markdown"),
-      space_id: z.string().optional().describe("Which space; omit for the default space"),
+      space_id: spaceIdInput("Which space; omit for the default space"),
     },
   }, async ({ text, space_id }: { text: string; space_id?: string }) => {
     const spaceId = space_id ?? (await defaultSpaceId(actor));
@@ -58,7 +47,7 @@ export function registerWriteTools(t: Register, actor: Actor) {
       "or overwritten; the note gains a revision and the addition is attributed to this " +
       "connection.",
     inputSchema: {
-      note_id: z.string().describe("The note id, from search_notes or list_notes"),
+      note_id: noteIdInput(),
       text: z.string().describe("What to add, as markdown"),
     },
   }, async ({ note_id, text }: { note_id: string; text: string }) => {

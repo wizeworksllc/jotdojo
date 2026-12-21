@@ -1,13 +1,5 @@
-/**
- * The MCP server, exercised with a real MCP client over real HTTP, holding a
- * real OAuth token.
- *
- * The domain suite proves the logic and the HTTP suite proves the OAuth wiring.
- * This proves the thing a user actually experiences: Claude connects, sees the
- * tools, and can only do what it was granted.
- *
- * Standing the agent up is mcp-session.ts. What it is TOLD is here.
- */
+/** The MCP server with a real client, real HTTP and a real OAuth token: Claude connects, sees
+ *  the tools, and does only what it was granted. Standing the agent up is mcp-session.ts. */
 import { openSession, text, images, MCP_URL } from "./mcp-session.js";
 import { applyBillingEvent } from "@jotacular/domain";
 
@@ -61,13 +53,8 @@ check("NO tool name collides with one kanninja already owns",
   tools.every((t) => !KANNINJA_TOOLS.includes(t.name)),
   tools.filter((t) => KANNINJA_TOOLS.includes(t.name)).map((t) => t.name).join(", "));
 
-/**
- * What a directory reviewer sees, over the wire. ADR-069.
- *
- * `mcp:tools` checks the declarations; this checks that they survive the SDK
- * and arrive on a real `tools/list` response, which is the thing Anthropic's
- * submission portal actually syncs.
- */
+/** What a directory reviewer sees, over the wire: `mcp:tools` checks the declarations, this
+ *  checks that they survive the SDK. ADR-069. */
 const unannotated = tools.filter((t) => !t.annotations?.title
   || typeof t.annotations?.readOnlyHint !== "boolean");
 check("every tool arrives annotated, as both app directories require",
@@ -87,6 +74,9 @@ check("search_notes finds the note by meaning", found.includes("Napkin idea"), f
 const got = text(await readClient.callTool({ name: "get_note", arguments: { note_id: note.id } }));
 check("get_note returns the body", got.includes("Ask Dana about margins"));
 check("get_note states provenance (revision and id)", got.includes("revision") && got.includes(note.id));
+const madeUp = await readClient.callTool({ name: "get_note", arguments: { note_id: "nibkuf-nirboh-0movnV" } });
+check("a made-up note id is refused in words an agent can use, before the database",
+  madeUp.isError === true && text(madeUp).includes("Not a note id"), text(madeUp));
 
 const spaces = text(await readClient.callTool({ name: "list_spaces", arguments: {} }));
 check("list_spaces returns the granted space", spaces.includes(space));
