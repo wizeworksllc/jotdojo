@@ -1,7 +1,7 @@
 /** Housekeeping for sign-ins and agents. The MCP server runs it every ten minutes. */
-import { and, lt, sql } from "drizzle-orm";
+import { and, lt, notExists, notLike, eq, sql } from "drizzle-orm";
 import {
-  db, authMcpGrants as grants, authOauthAccessTokens, authOauthClientAssertions,
+  authAccounts, authUsers, db, authMcpGrants as grants, authOauthAccessTokens, authOauthClientAssertions,
   authOauthClients, authOauthRefreshTokens, authSessions, authVerifications,
 } from "@jotacular/db";
 import { DAY } from "./config";
@@ -27,6 +27,17 @@ async function dropUnusedClients(now: number): Promise<void> {
   ));
 }
 
+/** A first sign-in that stopped between its two rows. Left there, the address looks taken and
+ *  that person could never sign in. The next sign-in makes both again, with the same id. */
+async function dropHalfSignIns(now: number): Promise<void> {
+  await db.delete(authUsers).where(and(
+    lt(authUsers.createdAt, new Date(now - 5 * 60_000)),
+    notLike(authUsers.googleSub, "dev:%"),
+    notExists(db.select({ id: authAccounts.id }).from(authAccounts)
+      .where(eq(authAccounts.userId, authUsers.id))),
+  ));
+}
+
 export async function cleanUp(): Promise<void> {
   const now = new Date();
   const waited = lt(grants.createdAt, new Date(now.getTime() - PENDING_MS));
@@ -42,6 +53,7 @@ export async function cleanUp(): Promise<void> {
     await db.delete(table).where(lt(table.expiresAt, now));
   }
   await dropUnusedClients(now.getTime());
+  await dropHalfSignIns(now.getTime());
 }
 
 export function startCleanup(everyMs = 10 * 60_000): void {

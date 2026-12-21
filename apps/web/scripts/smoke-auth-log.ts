@@ -25,7 +25,7 @@ const again = restartQuery(new URLSearchParams(
 )).toString();
 check("a request starts again without its signature, and without asking for a sign-in",
   again === "client_id=a&prompt=consent&state=s%2Bt&resource=r1&resource=r2");
-check("...and with no prompt left, sends none", !restartQuery(new URLSearchParams("prompt=login")).has("prompt"));
+check("...and with no prompt left, sends none", !restartQuery(new URLSearchParams("prompt=login+create")).has("prompt"));
 
 const strange = requestProblem("<b>pay here</b>", "https://mcp.example");
 check("text from the address is never shown", !JSON.stringify(strange).includes("pay here"));

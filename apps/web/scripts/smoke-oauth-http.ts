@@ -150,10 +150,10 @@ const unsigned = await visit("/oauth/consent?client_id=x&redirect_uri=https%3A%2
 check("a request nobody signed has no Allow button", !unsigned.html.includes(">Allow<"));
 
 console.log("\nwhat is open to the internet");
-const statusOf = (path: string, method = "GET", headers: Record<string, string> = {}) =>
+const statusOf = (path: string, method = "GET", headers: Record<string, string> = {}, host = WEB) =>
   new Promise<number>((resolve, reject) => {
     // node:http, because fetch would tidy a path like `/./` before it is sent.
-    const { hostname, port } = new URL(WEB);
+    const { hostname, port } = new URL(host);
     request({ hostname, port, path, method, headers }, (r) => resolve(r.resume().statusCode ?? 0))
       .on("error", reject).end();
   });
@@ -165,6 +165,19 @@ check("dev sign-in cannot be posted to", await statusOf("/api/auth/dev/sign-in",
 check("an assistant in a web page may ask for a token",
   await statusOf("/api/auth/oauth2/token", "OPTIONS", { origin: "https://claude.ai" }) === 204);
 const old = await fetch(`${WEB}/oauth/token`, { method: "POST", body: new URLSearchParams({ grant_type: "refresh_token" }) });
+check("a request nobody can read is refused", await statusOf("//", "POST", {}, MCP) === 400);
+check("...and the assistant server is still there", await statusOf("/health", "GET", {}, MCP) === 200);
+
+console.log("\none visitor cannot use up everybody's limit");
+const knock = (visitor: string) => statusOf("/api/auth/oauth2/register", "POST", {
+  "x-client-ip": visitor, "x-forwarded-for": `${visitor}, 172.64.0.1`, "content-type": "application/json",
+});
+const knocks: number[] = [];
+for (let i = 0; i < 61; i++) knocks.push(await knock("198.51.100.7"));
+check("sixty in a minute is enough for one", knocks[59] !== 429 && knocks[60] === 429, knocks.slice(-2));
+check("...and the next visitor is let in", await knock("198.51.100.8") !== 429);
+
+console.log("\nthe old address");
 check("the old token address says: sign in again",
   ((await old.json()) as { error?: string }).error === "invalid_grant");
 

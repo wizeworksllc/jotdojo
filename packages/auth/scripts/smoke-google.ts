@@ -4,10 +4,10 @@
  * Everything here is ours: who a Google account IS in Jotacular, what is kept from it, and that
  * an email address alone never opens anybody's notes.
  */
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { authAccounts, authUsers, db } from "@jotacular/db";
 import { asUser, createNote, defaultSpaceId, listNotes, upsertUserFromGoogle } from "@jotacular/domain";
-import { appUrl } from "../src/index";
+import { appUrl, cleanUp } from "../src/index";
 import { auth } from "../testing/index";
 import { check, finish } from "./checks";
 
@@ -96,6 +96,20 @@ check("...and is told on our sign-in page",
 const no = await signIn(ada, "error=access_denied");
 check("saying no at Google comes back to the sign-in page",
   no.session === null && no.landed?.includes("/signin?next=%2Fn&error=access_denied") === true, no.landed);
+
+console.log("\na first sign-in that broke in the middle");
+const cy = { sub: `${id}-cy`, email: `cy-${ada.email}`, name: "Cy" };
+const whole = await signIn(cy);
+await db.delete(authAccounts).where(eq(authAccounts.accountId, cy.sub));
+await cleanUp();
+check("is left alone at first, it may still be going",
+  (await db.select().from(authUsers).where(eq(authUsers.googleSub, cy.sub))).length === 1);
+await db.update(authUsers).set({ createdAt: sql`now() - interval '6 minutes'` })
+  .where(eq(authUsers.googleSub, cy.sub));
+await cleanUp();
+const mended = await signIn(cy);
+check("then mends itself, with the same person",
+  Boolean(mended.session) && mended.session?.user.id === whole.session?.user.id, mended);
 
 console.log("\nthe developer sign-in");
 const email = `dev-${id}@example.test`;

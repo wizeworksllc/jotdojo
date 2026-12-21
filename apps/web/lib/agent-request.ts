@@ -1,12 +1,12 @@
 /** The parameters Better Auth adds when it signs a request. */
 const SIGNING = ["sig", "exp", "ba_iat", "ba_pl", "ba_param"];
 
-/** The agent's own request again, after a sign-in. "Ask them to sign in" is done by then, and
- *  left in it would ask for ever. */
+/** The agent's own request again, after a sign-in. "Ask them to sign in" and "to sign up"
+ *  are done by then, and left in they would ask for ever. */
 export function restartQuery(signed: URLSearchParams): URLSearchParams {
   const query = new URLSearchParams(signed);
   for (const name of [...SIGNING, "max_age"]) query.delete(name);
-  const prompt = (query.get("prompt") ?? "").split(" ").filter((p) => p && p !== "login");
+  const prompt = (query.get("prompt") ?? "").split(" ").filter((p) => p && p !== "login" && p !== "create");
   if (prompt.length > 0) query.set("prompt", prompt.join(" "));
   else query.delete("prompt");
   return query;

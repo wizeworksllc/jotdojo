@@ -48,6 +48,9 @@ export const createAuth = (host: BetterAuthPlugin[] = []) => betterAuth({
     accountLinking: { disableImplicitLinking: true },
   },
   databaseHooks: peopleHooks,
+  // Caddy sets this one, and nobody outside can. X-Forwarded-For holds two addresses behind
+  // Cloudflare, which Better Auth refuses, and then the whole world shares one rate limit.
+  advanced: { ipAddress: { ipAddressHeaders: ["x-client-ip"] } },
   plugins: [...agentPlugins(), ...devPlugins(), ...(host as [])],
   onAPIError: { errorURL: `${appUrl()}/oauth/error` },
 });

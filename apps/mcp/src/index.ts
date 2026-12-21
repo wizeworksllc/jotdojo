@@ -145,7 +145,15 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   });
 }
 
-const server = createServer(traced(handle));
+/** A request nobody can read, such as one for `//`, must not end the process. */
+const safely = (req: IncomingMessage, res: ServerResponse): Promise<void> =>
+  handle(req, res).catch((err: unknown) => {
+    console.error("[mcp] a request failed", err);
+    if (!res.headersSent) json(res, 400, { error: "invalid_request" });
+    else res.end();
+  });
+
+const server = createServer(traced(safely));
 
 server.listen(PORT, () => {
   console.log(`jotacular mcp listening on http://localhost:${PORT} (as ${mcpUrl()})`);
