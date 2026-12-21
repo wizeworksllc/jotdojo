@@ -1,14 +1,10 @@
 import { signIn } from "@/auth";
+import { signInProblem } from "@/lib/auth-callback";
 import { brand } from "@/lib/brand";
 import { Wordmark } from "@/components/Brand";
 
-/**
- * Where to land afterwards.
- *
- * Only a path on this host: `//evil.example` is a valid relative URL to a
- * browser and would make this an open redirect, which on a sign-in page hands
- * an attacker a credible phishing hop.
- */
+/** Where to land afterwards. Only a path on this host: `//evil.example` is a valid
+ *  relative URL to a browser, and would make this an open redirect. */
 function safeNext(next: string | undefined): string {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) {
     return "/";
@@ -16,12 +12,7 @@ function safeNext(next: string | undefined): string {
   return next;
 }
 
-/**
- * Why she is on this screen, when there is a reason worth saying.
- *
- * A jot handed over on the apex is the highest-anxiety moment in the funnel and
- * the screen that asks for an email said nothing about it. Issue 005.
- */
+/** Why she is on this screen, when there is a reason worth saying. Issue 005. */
 function reason(next: string, stale: string | undefined): string | null {
   if (next.startsWith("/claim")) {
     return "Your jot is waiting. Signing in is what keeps it.";
@@ -31,11 +22,12 @@ function reason(next: string, stale: string | undefined): string | null {
 }
 
 export default async function SignIn(
-  { searchParams }: { searchParams: Promise<{ next?: string; stale?: string }> },
+  { searchParams }: { searchParams: Promise<{ next?: string; stale?: string; error?: string }> },
 ) {
   const params = await searchParams;
   const redirectTo = safeNext(params.next);
   const why = reason(redirectTo, params.stale);
+  const problem = signInProblem(params.error);
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-8 px-6">
@@ -45,6 +37,10 @@ export default async function SignIn(
         </h1>
         <p className="mt-2 opacity-70">{brand.line}</p>
       </div>
+
+      {problem ? (
+        <p role="alert" className="max-w-xs text-center text-sm">{problem}</p>
+      ) : null}
 
       {why ? (
         <p className="max-w-xs text-center text-sm opacity-70">{why}</p>

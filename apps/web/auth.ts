@@ -4,19 +4,8 @@ import Credentials from "next-auth/providers/credentials";
 import { upsertUserFromGoogle } from "@jotacular/domain";
 import { logAuthError } from "@/lib/auth-log";
 
-/**
- * Dev-only sign-in, so the app can be used before Google OAuth is configured.
- *
- * Safe BY CONSTRUCTION rather than by assertion: the provider is only added
- * when NODE_ENV is not production, so no environment variable can switch on a
- * password-free login on a real deployment. An earlier version threw instead,
- * which was worse in two ways -- it broke `next build` (which runs with
- * NODE_ENV=production), and a thrown error is a runtime check that has to be
- * reached, where this cannot be reached at all.
- *
- * Delete this provider once Google OAuth is set up. It exists to unblock local
- * work, not as a feature.
- */
+/** Dev-only sign-in for local work before Google OAuth is configured. Never added when
+ *  NODE_ENV is production, so no environment variable can switch it on in a deployment. */
 const DEV_LOGIN =
   process.env.ALLOW_DEV_LOGIN === "true" && process.env.NODE_ENV !== "production";
 
@@ -53,7 +42,8 @@ const nextAuth = NextAuth({
   ],
   session: { strategy: "jwt" },
   logger: { error: logAuthError },
-  pages: { signIn: "/signin" },
+  // One page for both: without `error`, a failed sign-in ends on Auth.js's own HTTP 500 page.
+  pages: { signIn: "/signin", error: "/signin" },
   callbacks: {
     async jwt({ token, account, profile, user }) {
       // Dev provider: authorize() already resolved our user id.
@@ -81,13 +71,7 @@ const nextAuth = NextAuth({
   },
 });
 
-/**
- * Explicit annotations rather than `export const { ... } = NextAuth(...)`.
- *
- * next-auth's inferred types reference paths inside its own dependency tree,
- * which pnpm's strict node_modules layout makes unnameable (TS2742). Naming the
- * types off NextAuthResult is the documented workaround and is deterministic.
- */
+/** Named types, because pnpm's strict layout makes next-auth's inferred ones unnameable (TS2742). */
 export const handlers: NextAuthResult["handlers"] = nextAuth.handlers;
 export const signIn: NextAuthResult["signIn"] = nextAuth.signIn;
 export const signOut: NextAuthResult["signOut"] = nextAuth.signOut;
