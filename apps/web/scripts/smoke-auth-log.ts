@@ -30,7 +30,8 @@ check("...and with no prompt left, sends none", !restartQuery(new URLSearchParam
 const strange = requestProblem("<b>pay here</b>", "https://mcp.example");
 check("text from the address is never shown", !JSON.stringify(strange).includes("pay here"));
 check("a wrong server names the right one",
-  requestProblem("invalid_target", "https://mcp.example").detail.includes("https://mcp.example"));
+  requestProblem("invalid_target", "https://mcp.example").detail
+    === "This Jotacular serves https://mcp.example. Give your assistant that address instead.");
 
 console.log(`\n${failures === 0 ? "all good" : `${failures} FAILED`}\n`);
 process.exit(failures === 0 ? 0 : 1);
