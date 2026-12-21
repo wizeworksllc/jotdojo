@@ -1,5 +1,6 @@
+import { listConnections } from "@jotacular/auth";
 import {
-  getToolbarSide, listCaptureTokens, listConnections, listSpaces,
+  getToolbarSide, listCaptureTokens, listSpaces,
   listTriageSettings, type Actor,
 } from "@jotacular/domain";
 import { ownedPlans, payingSpace } from "./plans-view";

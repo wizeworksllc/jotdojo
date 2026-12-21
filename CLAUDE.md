@@ -129,6 +129,9 @@ rule applied, and 564 lines split six ways by responsibility:
     oauth-token.ts        what a bearer token is worth, and why it is not
     oauth-connections.ts  what a person can see on their account, and take back
 
+All six left on 2026-12-21. Better Auth does that work now, and our part of it is
+`packages/auth`. ADR-139.
+
 The seam issue 024 predicted -- "what a token IS and how it is verified, apart from
 the authorization-code dance that mints one" -- is the one that was there. Nothing
 outside the package changed name: every caller already imported from the barrel.

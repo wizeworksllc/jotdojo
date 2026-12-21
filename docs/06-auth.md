@@ -1,6 +1,6 @@
 # 06 — Authentication and authorization
 
-Two audiences, two flows, one identity. This is the hardest engineering in the project and the least visible. Budget accordingly.
+Two audiences, two flows, one identity. The rules below are ours. The protocol is not: Better Auth does it, and nothing of OAuth is hand-written here (ADR-139).
 
 ## Humans: Google OAuth
 
@@ -8,7 +8,7 @@ Google sign-in only. No passwords, no magic links, no other providers in v1.
 
 Justified because every target audience — families, small teams, founders — is already on a Google account, and because it removes password reset, credential storage, and account recovery from the roadmap entirely.
 
-Implementation: Auth.js in the Next.js app, session cookie, `google_sub` as the stable identity key. Email can change; `sub` cannot.
+Implementation: [Better Auth](https://better-auth.com) in `packages/auth`, served by the Next.js app under `/api/auth`. A session is a row in `auth_sessions` and a cookie, so it can be ended. `google_sub` is the stable identity key: email can change, `sub` cannot, and an address alone never signs anybody in to an account. ADR-139.
 
 If a second provider is ever needed, Apple is next — Sign in with Apple matters for an iOS-heavy audience. Not v1.
 
@@ -25,40 +25,46 @@ with **Google federated behind it** as the upstream identity provider.
 
 ### The flow
 
-    Claude                    Jotacular AS                  Google
-      |                           |                          |
-      |-- discover PRM ---------->|                          |
-      |<- AS metadata ------------|                          |
-      |-- register (DCR/CIMD) --->|                          |
-      |-- /authorize + PKCE ----->|                          |
-      |                           |-- federated login ------>|
-      |                           |<- id_token --------------|
-      |                           |                          |
-      |                      [consent screen: which client,  ]
-      |                      [which spaces, which scopes     ]
-      |                           |                          |
-      |<- code --------------------|                         |
-      |-- /token + PKCE + resource ->|                       |
-      |<- access + refresh token ----|                       |
+    Claude                    mcp.jotacular.com        app.jotacular.com             Google
+      |-- a call, no token ------>|                          |                          |
+      |<- 401: sign in there -----|                          |                          |
+      |-- metadata, then who it is (CIMD or DCR) ----------->|                          |
+      |-- opens the browser: oauth2/authorize + PKCE ------->|                          |
+      |                           |                          |-- sign in, if needed --->|
+      |                           |                          |<-------------------------|
+      |                           |        [consent: which client, spaces, abilities]   |
+      |<- code ----------------------------------------------|                          |
+      |-- oauth2/token + PKCE ------------------------------>|                          |
+      |<- access and refresh token --------------------------|                          |
+      |-- a call, with the token ->| token AND grant read, every call                   |
 
-### Required endpoints
+### Where things are
 
-| Endpoint | Spec |
+| Address | What |
 |---|---|
-| `/.well-known/oauth-protected-resource` | RFC 9728 — points clients at the AS |
-| `/.well-known/oauth-authorization-server` | RFC 8414 — AS metadata |
-| `/oauth/register` | RFC 7591 dynamic client registration |
-| `/oauth/authorize` | PKCE required, S256 only |
-| `/oauth/token` | Authorization code + refresh grant |
-| `/oauth/revoke` | RFC 7009 |
-| `/oauth/jwks` | Signing keys |
+| `mcp.` `/.well-known/oauth-protected-resource` | RFC 9728 — points clients at the sign-in server |
+| `app.` `/.well-known/oauth-authorization-server/api/auth` | RFC 8414 — its metadata. The bare path answers too, for older clients |
+| `app.` `/api/auth/oauth2/authorize`, `token`, `register`, `revoke` | Better Auth. The only OAuth endpoints open to the internet: `app/api/auth/[...all]/route.ts` is the list |
+| `app.` `/oauth/consent` | The choice. `/oauth/error` is where a bad request ends |
+
+### The choice is the permission
+
+There is one OAuth scope, `jotacular:mcp`. What an agent may do, and in which spaces, is a row
+in `auth_mcp_grants`, written when somebody presses Allow. Every token points at that row, and
+it is read again on every call: ending it on the account page ends the agent at once.
+
+- Connecting the same client again replaces its old connection. A client that is its own https
+  address has the same id on every computer, so there only the same browser's is replaced.
+- Signing out does not disconnect agents. The account page does.
+- When a token cannot be CHECKED (the database is away), the answer is 503 and never 401. An
+  agent that hears "bad token" throws a good sign-in away.
 
 ### Non-negotiables
 
 - **PKCE on every flow**, S256 only. No plain, no implicit grant, no password grant.
 - **RFC 8707 resource indicators.** Clients must send `resource` on both the authorization and token request, and we must bind the token audience to it. This is the mechanism that stops a Jotacular token from being replayed at kanninja — and with a sibling product, that is not hypothetical.
 - **Short access tokens** (1 hour), rotating refresh tokens, refresh reuse detection.
-- **Exact redirect URI matching.** No wildcards, no prefix matching.
+- **Exact redirect URI matching.** No wildcards, no prefix matching. Only the port of a loopback address may differ.
 
 ### Client registration: support both
 
@@ -68,7 +74,7 @@ with **Google federated behind it** as the upstream identity provider.
 
 Support both. DCR is the compatibility path for existing clients; CIMD is where the ecosystem is going. Record which was used in `mcp_clients.registration_source` so we can see the migration happen in our own data and retire DCR when it is safe.
 
-CIMD fetching is an outbound HTTP request driven by a client-supplied URL — treat it as SSRF-sensitive. Allowlist schemes, block private address ranges, cap size and time, cache aggressively.
+CIMD fetching is an outbound HTTP request driven by a client-supplied URL, so it is SSRF-sensitive. `@better-auth/cimd/node` refuses private addresses and redirects, and caps size and time. We keep a good document for an hour, and use the last good one for a day while the client's own site is down.
 
 ## The consent screen
 

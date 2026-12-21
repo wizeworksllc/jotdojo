@@ -11,7 +11,7 @@ more than a quarter old.**
 ## The problem this solves
 
 [01-audience-and-pricing.md](01-audience-and-pricing.md) names three buyers. Exactly one of
-them — the founder with a napkin — will read a blog post, copy `https://mcp.jotacular.com/mcp`,
+them — the founder with a napkin — will read a blog post, copy `https://mcp.jotacular.com`,
 find the right settings screen in their client, and paste it. The family logistics hub and
 the six-person startup will not, and they are the two the per-space pricing was designed for.
 
@@ -124,7 +124,7 @@ path needs neither.** Custom connectors take a prefilled install link:
 
     https://claude.ai/customize/connectors?modal=add-custom-connector
       &connectorName=Jotacular
-      &connectorUrl=https%3A%2F%2Fmcp.jotacular.com%2Fmcp
+      &connectorUrl=https%3A%2F%2Fmcp.jotacular.com
 
 A **Connect to Claude** button pointing at that opens Claude's add-connector dialog with the
 name and URL already filled in. The person confirms, signs in with Google, and is connected.

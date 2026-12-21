@@ -1,137 +1,172 @@
 /**
- * The OAuth 2.1 HTTP surface, over real HTTP.
+ * An assistant connecting, over real HTTP, the way a real one does. ADR-139.
  *
- * The domain-level suite (packages/domain/scripts/smoke-oauth.ts) proves the
- * logic. This proves the wiring: discovery, registration, the consent screen's
- * refusals, and the token endpoint's error contract. Requires the web app
- * running -- pnpm dev.
+ * `packages/auth/scripts/smoke-oauth.ts` proves the rules. This proves the wiring: the official
+ * MCP client starts from one bare address, and a browser with no JavaScript presses the
+ * buttons on the real pages. Needs the web app and the MCP server running.
  */
-export {}; // top-level await needs this file to be a module
+import { request } from "node:http";
+import { UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { signInAs } from "@jotacular/auth/testing";
 
 const WEB = process.env.APP_URL ?? "http://localhost:3400";
+const MCP = process.env.MCP_RESOURCE ?? "http://localhost:3402";
+const REDIRECT = "http://127.0.0.1:41999/callback";
 
 let failures = 0;
-const check = (label: string, ok: boolean, detail = "") => {
-  console.log(`${ok ? "  ok  " : "  FAIL"}  ${label}${!ok && detail ? `  (${detail})` : ""}`);
+const check = (label: string, ok: boolean, detail: unknown = "") => {
+  console.log(`${ok ? "  ok  " : "  FAIL"}  ${label}${!ok && detail ? `  (${String(detail)})` : ""}`);
   if (!ok) failures++;
 };
 
-// --- discovery -----------------------------------------------------------
-
-const metaRes = await fetch(`${WEB}/.well-known/oauth-authorization-server`);
-check("AS metadata is served at the RFC 8414 path", metaRes.ok, String(metaRes.status));
-const meta = await metaRes.json() as Record<string, unknown>;
-
-check("advertises an authorization endpoint", typeof meta.authorization_endpoint === "string");
-check("advertises a registration endpoint", typeof meta.registration_endpoint === "string");
-check("advertises S256 ONLY (no plain)",
-  Array.isArray(meta.code_challenge_methods_supported) &&
-  meta.code_challenge_methods_supported.length === 1 &&
-  meta.code_challenge_methods_supported[0] === "S256");
-check("does NOT advertise the implicit grant",
-  Array.isArray(meta.grant_types_supported) && !meta.grant_types_supported.includes("implicit"));
-check("advertises RFC 8707 resource indicators", meta.resource_indicators_supported === true);
-check("advertises no jwks_uri (tokens are opaque by design)", meta.jwks_uri === undefined);
-
-// --- dynamic client registration ----------------------------------------
-
-const reg = await fetch(`${WEB}/oauth/register`, {
-  method: "POST",
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify({
-    client_name: "HTTP Smoke Client",
-    redirect_uris: ["https://claude.ai/api/mcp/auth_callback"],
-  }),
-});
-check("DCR returns 201", reg.status === 201, String(reg.status));
-const client = await reg.json() as { client_id?: string };
-check("DCR returns a client_id", typeof client.client_id === "string");
-
-const badReg = await fetch(`${WEB}/oauth/register`, {
-  method: "POST",
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify({ client_name: "Bad", redirect_uris: ["javascript:alert(1)"] }),
-});
-check("DCR rejects a javascript: redirect_uri", badReg.status === 400, String(badReg.status));
-
-// --- token endpoint contract --------------------------------------------
-
-const post = (body: Record<string, string>) =>
-  fetch(`${WEB}/oauth/token`, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams(body).toString(),
-  });
-
-const noResource = await post({
-  grant_type: "authorization_code", client_id: client.client_id!,
-  code: "x", code_verifier: "y", redirect_uri: "https://claude.ai/api/mcp/auth_callback",
-});
-check("token endpoint REQUIRES resource (RFC 8707)", noResource.status === 400);
-check("...and names the reason invalid_target",
-  ((await noResource.json()) as { error?: string }).error === "invalid_target");
-
-const badGrant = await post({
-  grant_type: "password", client_id: client.client_id!, resource: "http://localhost:3402/mcp",
-});
-check("password grant is refused",
-  ((await badGrant.json()) as { error?: string }).error === "unsupported_grant_type");
-
-const badCode = await post({
-  grant_type: "authorization_code", client_id: client.client_id!,
-  code: "not-a-real-code", code_verifier: "v",
-  redirect_uri: "https://claude.ai/api/mcp/auth_callback",
-  resource: "http://localhost:3402/mcp",
-});
-check("an unknown code is invalid_grant",
-  ((await badCode.json()) as { error?: string }).error === "invalid_grant");
-
-check("revocation of an unknown token still returns 200 (RFC 7009)",
-  (await fetch(`${WEB}/oauth/revoke`, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ token: "nonexistent" }).toString(),
-  })).status === 200);
-
-// --- the consent screen's refusals ---------------------------------------
-// These must render an error page rather than redirect: sending an error to an
-// unverified redirect_uri would make us an open redirector.
-
-const authorize = async (params: Record<string, string>) => {
-  const res = await fetch(`${WEB}/oauth/authorize?${new URLSearchParams(params)}`, {
-    redirect: "manual",
-  });
-  return { status: res.status, body: await res.text().catch(() => "") };
+type Saved = {
+  client?: Awaited<ReturnType<OAuthClientProvider["clientInformation"]>>;
+  tokens?: Awaited<ReturnType<OAuthClientProvider["tokens"]>>;
+  verifier?: string; asked?: URL;
 };
 
-const base = {
-  response_type: "code",
-  client_id: client.client_id!,
-  redirect_uri: "https://claude.ai/api/mcp/auth_callback",
-  code_challenge: "abc",
-  code_challenge_method: "S256",
-  resource: "http://localhost:3402/mcp",
+/** What Claude keeps for one connector. */
+function provider(saved: Saved): OAuthClientProvider {
+  return {
+    redirectUrl: REDIRECT,
+    clientMetadata: {
+      client_name: "HTTP Smoke Client", redirect_uris: [REDIRECT],
+      grant_types: ["authorization_code", "refresh_token"], response_types: ["code"],
+      token_endpoint_auth_method: "none",
+    },
+    clientInformation: () => saved.client,
+    saveClientInformation: (info) => { saved.client = info; },
+    tokens: () => saved.tokens,
+    saveTokens: (tokens) => { saved.tokens = tokens; },
+    redirectToAuthorization: (url) => { saved.asked = url; },
+    saveCodeVerifier: (verifier) => { saved.verifier = verifier; },
+    codeVerifier: () => saved.verifier ?? "",
+  };
+}
+
+const transport = (address: string, saved: Saved) =>
+  new StreamableHTTPClientTransport(new URL(address), { authProvider: provider(saved) });
+
+/** Connects until the assistant wants a browser. */
+async function begin(address: string): Promise<Saved> {
+  const saved: Saved = {};
+  await new Client({ name: "smoke", version: "1.0.0" }).connect(transport(address, saved))
+    .catch((err: unknown) => { if (!(err instanceof UnauthorizedError)) throw err; });
+  return saved;
+}
+
+/** Whether a tool does its work for this assistant. */
+async function mayUse(address: string, saved: Saved, name: string, args = {}): Promise<boolean> {
+  const client = new Client({ name: "smoke", version: "1.0.0" });
+  await client.connect(transport(address, saved));
+  const { isError } = await client.callTool({ name, arguments: args });
+  await client.close();
+  return !isError;
+}
+
+/** A page, after our own redirects. It stops where the address leaves this host. */
+async function visit(address: string | URL, cookie = ""): Promise<{ url: URL; html: string; res: Response }> {
+  let url = new URL(address, WEB);
+  for (let hops = 0; hops < 8; hops++) {
+    const res = await fetch(url, { headers: { cookie }, redirect: "manual" });
+    const html = await res.text();
+    // Better Auth tells a `fetch` where to go in JSON, and a browser with a redirect.
+    const json = res.headers.get("content-type")?.includes("json") ? JSON.parse(html) as { url?: string } : {};
+    const to = res.headers.get("location") ?? json.url;
+    if (!to) return { url, html, res };
+    url = new URL(to, url);
+    if (url.origin !== WEB) return { url, html: "", res };
+  }
+  throw new Error(`Too many redirects at ${url.href}`);
+}
+
+const plain = (s: string) => s.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
+const attribute = (tag: string, name: string) => {
+  const found = new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
+  return found === undefined ? undefined : plain(found);
 };
 
-const noPkce = await authorize({ ...base, code_challenge: "", code_challenge_method: "" });
-check("authorize refuses a request without PKCE", noPkce.body.includes("PKCE is required"));
+/** Presses a button of the only form on the page, as it stands, plus what we tick. */
+async function press(page: { url: URL; html: string }, label: string, cookie: string, tick: string[] = []) {
+  const body = new FormData();
+  for (const [tag] of page.html.matchAll(/<input [^>]*>/g)) {
+    const [name, value] = [attribute(tag, "name"), attribute(tag, "value") ?? ""];
+    const on = attribute(tag, "type") !== "checkbox" || /\schecked/.test(tag) || tick.includes(value);
+    if (name && on) body.append(name, value);
+  }
+  const button = [...page.html.matchAll(/(<button [^>]*>)(?:<input [^>]*>)*([^<]*)/g)].find(([, , text]) => text === label)?.[1];
+  if (!button) throw new Error(`No button ${label} on ${page.url.pathname}`);
+  const name = attribute(button, "name");
+  if (name) body.append(name, attribute(button, "value") ?? "");
+  const res = await fetch(page.url, { method: "POST", body, headers: { cookie, origin: WEB }, redirect: "manual" });
+  return new URL(res.headers.get("location") ?? `about:blank#${res.status}`, WEB);
+}
 
-const plainPkce = await authorize({ ...base, code_challenge_method: "plain" });
-check("authorize refuses code_challenge_method=plain", plainPkce.body.includes("PKCE is required"));
+const stamp = Date.now();
+const { cookie } = await signInAs({
+  googleSub: `ohttp-${stamp}`, email: `ohttp-${stamp}@example.test`, displayName: "Ada",
+});
 
-const noResourceAuth = await authorize({ ...base, resource: "" });
-check("authorize refuses a request without a resource",
-  noResourceAuth.body.includes("resource parameter is required"));
+for (const address of [MCP, `${MCP}/mcp`]) {
+  console.log(`\nconnecting from nothing but ${address}`);
+  const saved = await begin(address);
+  check("the assistant finds the sign-in", saved.asked?.pathname === "/api/auth/oauth2/authorize", saved.asked);
+  const out = await visit(saved.asked!);
+  const next = new URL(out.url.searchParams.get("next") ?? "/", WEB);
+  check("a signed-out person signs in first", out.url.pathname === "/signin", out.url);
+  check("...and then comes back to the request, unsigned",
+    next.pathname === "/api/auth/oauth2/authorize" && !next.searchParams.has("sig"), next);
 
-const badRedirect = await authorize({ ...base, redirect_uri: "https://evil.example/cb" });
-check("authorize refuses an unregistered redirect_uri (no open redirect)",
-  badRedirect.body.includes("not registered") && badRedirect.status !== 302);
+  const page = await visit(next, cookie);
+  check("then they choose", page.url.pathname === "/oauth/consent" && page.html.includes("HTTP Smoke Client"), page.url);
+  check("...on a page nobody can put in a frame", page.res.headers.get("x-frame-options") === "DENY");
+  const back = await press(page, "Allow", cookie);
+  check("Allow goes back to the assistant with a code",
+    back.href.startsWith(REDIRECT) && Boolean(back.searchParams.get("code")), back);
+  await transport(address, saved).finishAuth(back.searchParams.get("code") ?? "");
+  check("it can read, as allowed", await mayUse(address, saved, "list_notes"));
+  check("it cannot write, which was not", !(await mayUse(address, saved, "create_note", { text: "x" })));
+}
 
-const unknownClient = await authorize({ ...base, client_id: "jd_client_does_not_exist" });
-check("authorize refuses an unknown client", unknownClient.body.includes("Unknown client"));
+console.log("\nsaying no");
+const asked = (await begin(MCP)).asked!;
+const cancelled = await press(await visit(asked, cookie), "Cancel", cookie);
+check("Cancel goes back with access_denied", cancelled.searchParams.get("error") === "access_denied", cancelled);
 
-const implicit = await authorize({ ...base, response_type: "token" });
-check("authorize refuses response_type=token", implicit.body.includes("response_type=code"));
+console.log("\nrequests that go nowhere");
+const changed = (change: Record<string, string>) => {
+  const url = new URL(asked);
+  for (const [name, value] of Object.entries(change)) url.searchParams.set(name, value);
+  return visit(url, cookie);
+};
+const evil = await changed({ redirect_uri: "https://evil.example/cb" });
+check("another address to answer to ends on our page",
+  evil.url.pathname === "/oauth/error" && evil.html.includes("Nothing was granted"), evil.url);
+const stranger = await changed({ client_id: "nobody" });
+check("...and so does an unknown application", stranger.html.includes("could not be verified"), stranger.url);
+const unsigned = await visit("/oauth/consent?client_id=x&redirect_uri=https%3A%2F%2Fevil.example", cookie);
+check("a request nobody signed has no Allow button", !unsigned.html.includes(">Allow<"));
+
+console.log("\nwhat is open to the internet");
+const statusOf = (path: string, method = "GET", headers: Record<string, string> = {}) =>
+  new Promise<number>((resolve, reject) => {
+    // node:http, because fetch would tidy a path like `/./` before it is sent.
+    const { hostname, port } = new URL(WEB);
+    request({ hostname, port, path, method, headers }, (r) => resolve(r.resume().statusCode ?? 0))
+      .on("error", reject).end();
+  });
+for (const path of ["get-session", "oauth2/get-consents", "./oauth2/get-consents", "%2e/oauth2/get-consents", "mcp/verify", "dev/sign-in"]) {
+  const status = await statusOf(`/api/auth/${path}`, "GET", { cookie });
+  check(`/api/auth/${path} is not`, status === 404 || (status >= 300 && status < 400), status);
+}
+check("dev sign-in cannot be posted to", await statusOf("/api/auth/dev/sign-in", "POST") === 404);
+check("an assistant in a web page may ask for a token",
+  await statusOf("/api/auth/oauth2/token", "OPTIONS", { origin: "https://claude.ai" }) === 204);
+const old = await fetch(`${WEB}/oauth/token`, { method: "POST", body: new URLSearchParams({ grant_type: "refresh_token" }) });
+check("the old token address says: sign in again",
+  ((await old.json()) as { error?: string }).error === "invalid_grant");
 
 console.log(failures === 0 ? "\noauth http smoke: all checks passed" : `\noauth http smoke: ${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

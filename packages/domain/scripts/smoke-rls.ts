@@ -90,7 +90,7 @@ check("search does NOT reach across spaces", searchRefused);
  * superuser, and superusers bypass RLS unconditionally -- FORCE included. That
  * is exactly how account creation shipped broken. Production's owner is an
  * ordinary role, so FORCE stopped the one SECURITY DEFINER function that is
- * allowed to create accounts, every sign-in died as an opaque Auth.js
+ * allowed to create accounts, every sign-in died as an opaque
  * configuration error, and the users table sat at zero rows while every suite
  * here was green. ADR-057.
  */

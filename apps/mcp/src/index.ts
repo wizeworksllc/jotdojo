@@ -3,12 +3,15 @@ import { traced } from "./wizelens.js";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { verifyAccessToken, DomainError, type Actor, type TokenRefusal } from "@jotacular/domain";
+import {
+  appUrl, checkAgentToken, createAuth, mcpUrl, OAUTH_SCOPES, startCleanup,
+  type TokenCheck, type TokenRefusal,
+} from "@jotacular/auth";
+import { DomainError, type Actor } from "@jotacular/domain";
 import { registerTools } from "./tools.js";
 
 const PORT = Number(process.env.MCP_PORT ?? 3402);
-const RESOURCE = process.env.MCP_RESOURCE ?? `http://localhost:${PORT}/mcp`;
-const AS_ISSUER = process.env.APP_URL ?? "http://localhost:3400";
+const auth = createAuth();
 
 /**
  * Two causes with opposite fixes, so two sentences. A wrong address is the
@@ -25,21 +28,32 @@ const json = (res: ServerResponse, status: number, body: unknown, headers: Recor
   res.end(JSON.stringify(body));
 };
 
-/**
- * RFC 9728 Protected Resource Metadata.
- *
- * This is the whole reason apps/mcp can be a pure resource server: it points
- * at the authorization server rather than being one. /authorize needs a
- * signed-in human and the session cookie lives on the web app's origin, so
- * hosting it here would mean a cross-domain session with no good answer.
- */
-function protectedResource(res: ServerResponse): void {
+const METADATA = "/.well-known/oauth-protected-resource";
+const OPEN = { "access-control-allow-origin": "*" };
+
+/** RFC 9728. It points at the sign-in server, which is the web app: signing in needs a person,
+ *  and their session lives there. `resource` must be the address the agent was given. */
+function protectedResource(res: ServerResponse, path: string): void {
   json(res, 200, {
-    resource: RESOURCE,
-    authorization_servers: [AS_ISSUER],
-    scopes_supported: ["notes:read", "notes:comment", "notes:append"],
+    resource: mcpUrl() + path,
+    resource_name: "Jotacular",
+    authorization_servers: [`${appUrl()}/api/auth`],
+    scopes_supported: OAUTH_SCOPES,
     bearer_methods_supported: ["header"],
-  }, { "cache-control": "public, max-age=300" });
+  }, { ...OPEN, "cache-control": "public, max-age=300" });
+}
+
+/** Older agents look for the sign-in server's own description on this host. */
+async function signInServer(res: ServerResponse): Promise<void> {
+  try {
+    const answer = await fetch(`${appUrl()}/.well-known/oauth-authorization-server/api/auth`,
+      { signal: AbortSignal.timeout(5000) });
+    if (!answer.ok) throw new Error(`status ${answer.status}`);
+    json(res, 200, await answer.json(), OPEN);
+  } catch (err) {
+    console.error("[auth] the sign-in server did not answer", err);
+    json(res, 502, { error: "unavailable" }, OPEN);
+  }
 }
 
 /** The server one request talks to, holding only what this actor may do. */
@@ -58,25 +72,34 @@ function serverFor(actor: Actor): McpServer {
   return mcp;
 }
 
-/** `/mcp`: a bearer token, then one stateless MCP exchange. */
-async function serveMcp(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const header = req.headers.authorization;
-  const token = header?.startsWith("Bearer ") ? header.slice(7).trim() : null;
+/** The 401 says where to sign in, which is how an agent begins. `invalid_token` only when there
+ *  was one: it tells the agent to refresh. */
+function unauthorized(res: ServerResponse, path: string, message: string, had: boolean): void {
+  const challenge = [
+    `resource_metadata="${mcpUrl()}${METADATA}${path}"`,
+    `scope="${OAUTH_SCOPES.join(" ")}"`,
+    ...(had ? ['error="invalid_token"'] : []),
+  ];
+  json(res, 401, { error: "unauthorized", error_description: message },
+    { "www-authenticate": `Bearer ${challenge.join(", ")}` });
+}
 
-  // The 401 carries the pointer to our metadata, which is how a client
-  // discovers where to authorize. Without this header it cannot begin.
-  const unauthorized = (message: string) =>
-    json(res, 401, { error: "unauthorized", error_description: message }, {
-      "www-authenticate":
-        `Bearer resource_metadata="${RESOURCE.replace(/\/mcp$/, "")}/.well-known/oauth-protected-resource"`,
-    });
+/** The endpoint: a bearer token, then one stateless MCP exchange. */
+async function serveMcp(req: IncomingMessage, res: ServerResponse, path: string): Promise<void> {
+  const token = /^Bearer +(\S+)$/i.exec(req.headers.authorization ?? "")?.[1];
+  if (!token) return unauthorized(res, path, "A bearer token is required", false);
 
-  if (!token) return unauthorized("A bearer token is required");
-
-  // The audience check is the confused-deputy defence: a token minted for
-  // kanninja must not work here. RFC 8707.
-  const check = await verifyAccessToken(token, RESOURCE);
-  if (!check.ok) return unauthorized(REFUSED[check.why]);
+  let check: TokenCheck;
+  try {
+    check = await checkAgentToken(auth, token);
+  } catch (err) {
+    // Never a 401: the agent would throw a good sign-in away.
+    console.error("[auth] could not check an agent's token", err);
+    return json(res, 503, {
+      error: "temporarily_unavailable", error_description: "Try again in a moment",
+    }, { "retry-after": "5" });
+  }
+  if (!check.ok) return unauthorized(res, path, REFUSED[check.why], true);
   const mcp = serverFor(check.actor);
 
   // Stateless: a fresh transport per request. Simpler than session management,
@@ -95,20 +118,29 @@ async function serveMcp(req: IncomingMessage, res: ServerResponse): Promise<void
   }
 }
 
+/** The bare address is the endpoint. A person who opens it in a browser gets the sentence below. */
+const asksForMcp = (req: IncomingMessage): boolean =>
+  req.method !== "GET" || !(req.headers.accept ?? "").includes("text/html");
+
 /** What each path is. Split out of one 95-line request handler when tracing wrapped it. */
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
 
-  if (url.pathname === "/.well-known/oauth-protected-resource") return protectedResource(res);
-  if (url.pathname === "/health") return json(res, 200, { ok: true });
-  if (url.pathname === "/mcp") return serveMcp(req, res);
+  const path = url.pathname.length > 1 ? url.pathname.replace(/\/$/, "") : url.pathname;
+
+  if (path === METADATA) return protectedResource(res, "");
+  if (path === `${METADATA}/mcp`) return protectedResource(res, "/mcp");
+  if (path === "/.well-known/oauth-authorization-server") return signInServer(res);
+  if (path === "/health") return json(res, 200, { ok: true });
+  if (path === "/mcp") return serveMcp(req, res, "/mcp");
+  if (path === "/" && asksForMcp(req)) return serveMcp(req, res, "");
 
   // Helpful rather than blank, the way kanninja's host answers a bare GET.
   json(res, 404, {
     success: false,
     error: {
       code: "NOT_FOUND",
-      message: `No route for ${req.method} ${url.pathname}. The MCP endpoint is /mcp on this host.`,
+      message: `No route for ${req.method} ${url.pathname}. The MCP endpoint is ${mcpUrl()}.`,
     },
   });
 }
@@ -116,5 +148,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 const server = createServer(traced(handle));
 
 server.listen(PORT, () => {
-  console.log(`jotacular mcp listening on http://localhost:${PORT}/mcp (resource: ${RESOURCE})`);
+  console.log(`jotacular mcp listening on http://localhost:${PORT} (as ${mcpUrl()})`);
 });
+startCleanup();

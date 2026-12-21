@@ -14,7 +14,7 @@ const APP = join(WEB, "app");
 /** Redirects, downloads and machine endpoints. Never scored. */
 const NOT_A_SCREEN_ROUTE = new Set([
   "/claim", "/share", "/export/note/[noteId]", "/export/space/[spaceId]",
-  "/oauth/token", "/oauth/register", "/oauth/revoke",
+  "/oauth/token", "/oauth/sign-in",
   "/site/robots.txt", "/site/sitemap.xml",
 ]);
 
@@ -139,7 +139,7 @@ function build() {
 const NAMES_APP = {
   "/": "The canvas", "/n/[id]": "A note", "/dashboard": "Dashboard",
   "/account": "Account", "/signin": "Sign in",
-  "/oauth/authorize": "Let this agent in", "/review": "What agents did",
+  "/oauth/consent": "Let this agent in", "/oauth/error": "That request did not work", "/review": "What agents did",
 };
 const NAMES_SITE = {
   "/site": "Home", "/site/pricing": "Pricing", "/site/blog": "Blog",

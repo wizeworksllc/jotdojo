@@ -95,13 +95,12 @@ jobs:
           ALLOW_DEV_LOGIN=true
           AUTH_GOOGLE_ID=ci-unused
           AUTH_GOOGLE_SECRET=ci-unused
-          AUTH_URL=http://localhost:3400
           APP_URL=http://localhost:3400
           SITE_URL=http://jotacular.localhost:3400
           API_PORT=3401
           API_URL=http://localhost:3401
           MCP_PORT=3402
-          MCP_RESOURCE=http://localhost:3402/mcp
+          MCP_RESOURCE=http://localhost:3402
           EMBEDDING_PROVIDER=fake
           VISION_PROVIDER=fake
           VISION_FAKE_TEXT=handwritten in CI
@@ -145,6 +144,7 @@ jobs:
       - name: Smoke - database and domain
         run: |
           pnpm db:smoke
+          pnpm google:smoke
           pnpm oauth:smoke
           pnpm search:smoke
           pnpm ink:smoke
@@ -249,7 +249,6 @@ jobs:
           DATABASE_URL: postgresql://jotacular_app:jotacular@localhost:5433/jotacular
           AUTH_SECRET: ci-only-not-a-real-secret-ci-only-not-a-real
           ALLOW_DEV_LOGIN: 'true'
-          AUTH_URL: http://localhost:3400
           APP_URL: http://localhost:3400
           # The apex. site:smoke sends it as x-forwarded-host, the way Caddy
           # does, so the host routing in apps/web/middleware.ts is exercised
@@ -257,7 +256,7 @@ jobs:
           SITE_URL: http://jotacular.localhost:3400
           API_PORT: '3401'
           MCP_PORT: '3402'
-          MCP_RESOURCE: http://localhost:3402/mcp
+          MCP_RESOURCE: http://localhost:3402
           PORT: '3400'
           STORAGE_PROVIDER: local
           STORAGE_LOCAL_ROOT: .media

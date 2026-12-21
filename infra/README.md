@@ -67,10 +67,9 @@ it to 5/5/3/3 across web/api/mcp/worker for a total of **16**. The default is 10
 which across four services would be 40 and would not fit. Raising a pool size is
 a decision about somebody else's product too.
 
-**3. `MCP_RESOURCE` must match the public origin exactly.** RFC 8707 binds every
-access token to that literal string. It is set in `k8s/01-config.yaml` to
-`https://mcp.jotacular.com/mcp` and must equal what `apps/mcp` advertises and what
-Caddy routes, character for character.
+**3. `MCP_RESOURCE` must be the public address.** RFC 8707 binds every access
+token to it. It is set in `k8s/01-config.yaml` to `https://mcp.jotacular.com`,
+the host Caddy routes to `apps/mcp`. `/mcp` on that host is the same endpoint.
 
 The Azure side — the database, the Key Vault, the blob account, and this repo's
 CI identity — is Terraform in wize-infrastructure at

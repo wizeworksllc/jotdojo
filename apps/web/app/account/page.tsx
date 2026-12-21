@@ -68,7 +68,7 @@ function SignOut() {
     <form
       action={async () => {
         "use server";
-        await signOut({ redirectTo: "/signin" });
+        await signOut();
       }}
     >
       <button type="submit" className="btn btn-ghost btn-sm">Sign out</button>

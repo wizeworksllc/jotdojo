@@ -1,10 +1,9 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { createHash, randomBytes } from "node:crypto";
+import { connectAgent, newClient, signInAs } from "@jotacular/auth/testing";
 import {
-  upsertUserFromGoogle, asUser, createNote, defaultSpaceId,
+  asUser, createNote, defaultSpaceId,
   createInkBlock, appendStrokes,
-  registerClient, issueAuthCode, exchangeAuthCode,
   type Actor, type Point, type Stroke,
 } from "@jotacular/domain";
 
@@ -16,8 +15,7 @@ import {
  * them is about. What the tools then SAY is the suites' job.
  */
 
-export const MCP_URL = process.env.MCP_RESOURCE ?? "http://localhost:3402/mcp";
-const REDIRECT = "https://claude.ai/api/mcp/auth_callback";
+export const MCP_URL = process.env.MCP_RESOURCE ?? "http://localhost:3402";
 
 export const text = (result: unknown) => {
   const content = (result as { content?: Array<{ text?: string }> }).content ?? [];
@@ -50,10 +48,10 @@ export type Session = {
 
 export async function openSession(label: string): Promise<Session> {
   const stamp = Date.now();
-  const user = await upsertUserFromGoogle({
+  const browser = await signInAs({
     googleSub: `${label}-${stamp}`, email: `${label}-${stamp}@example.test`, displayName: "M",
   });
-  const actor = asUser(user.id);
+  const actor = asUser(browser.userId);
   const space = await defaultSpaceId(actor);
 
   const note = await createNote(actor, space,
@@ -70,22 +68,11 @@ export async function openSession(label: string): Promise<Session> {
   const blank = await createNote(actor, space, "Nothing drawn here");
   await createInkBlock(actor, blank.id, { w: 800, h: 600 });
 
-  const verifier = randomBytes(32).toString("base64url");
-  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  // A client per grant: one client has one connection, and the suites hold several at once.
   const clientName = `Claude (${label})`;
-  const client = await registerClient({ client_name: clientName, redirect_uris: [REDIRECT] });
-
-  const grant = async (scopes: string[]) => {
-    const code = await issueAuthCode({
-      actor, clientId: client.client_id, redirectUri: REDIRECT, codeChallenge: challenge,
-      scopes: scopes as never, spaceIds: [space], resource: MCP_URL,
-    });
-    const tokens = await exchangeAuthCode({
-      code, codeVerifier: verifier, clientId: client.client_id,
-      redirectUri: REDIRECT, resource: MCP_URL,
-    });
-    return tokens.access_token;
-  };
+  const grant = async (scopes: string[]) =>
+    (await connectAgent(browser, await newClient(clientName), { scopes, spaceIds: [space] }))
+      .access_token;
 
   const connect = async (token: string) => {
     const c = new Client({ name: "smoke", version: "1.0.0" });

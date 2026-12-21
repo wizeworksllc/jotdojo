@@ -8,9 +8,9 @@
  *
  * Needs the web server running on WEB_ORIGIN (default http://localhost:3400).
  */
-import { encode } from "@auth/core/jwt";
+import { signInAs } from "@jotacular/auth/testing";
 import {
-  upsertUserFromGoogle, asUser, createNote, defaultSpaceId,
+  asUser, createNote, defaultSpaceId,
   createInkBlock, appendStrokes, createMediaBlock, type Point, type Stroke,
 } from "@jotacular/domain";
 
@@ -21,13 +21,6 @@ const check = (label: string, ok: boolean, detail?: string) => {
 };
 
 const ORIGIN = process.env.WEB_ORIGIN ?? "http://localhost:3400";
-const COOKIE = "authjs.session-token";
-
-const secret = process.env.AUTH_SECRET;
-if (!secret) throw new Error("AUTH_SECRET is not set; the session cookie cannot be signed");
-
-const sessionFor = (id: string) =>
-  encode({ salt: COOKIE, secret, token: { jotacularUserId: id, sub: id } });
 
 const point = (x: number, y: number): Point => [x, y, 0, 0.5, 0, 0];
 const stroke = (id: string, from: number): Stroke => ({
@@ -36,14 +29,14 @@ const stroke = (id: string, from: number): Stroke => ({
 });
 
 const stamp = Date.now();
-const alice = await upsertUserFromGoogle({
+const alice = await signInAs({
   googleSub: `xp-a-${stamp}`, email: `xpa-${stamp}@example.test`, displayName: "Ada",
 });
-const bob = await upsertUserFromGoogle({
+const bob = await signInAs({
   googleSub: `xp-b-${stamp}`, email: `xpb-${stamp}@example.test`, displayName: "Bo",
 });
 
-const A = asUser(alice.id);
+const A = asUser(alice.userId);
 const spaceId = await defaultSpaceId(A);
 const note = await createNote(A, spaceId, "# Boat\n\nRing the marina about the mooring.");
 const ink = await createInkBlock(A, note.id, { w: 800, h: 600 });
@@ -53,8 +46,8 @@ await appendStrokes(A, ink.blockId, 0, [stroke("s1", 40), stroke("s2", 200)]);
 const photo = await createMediaBlock(A, note.id, "image", "image/png");
 const second = await createNote(A, spaceId, "Second thing, typed only.");
 
-const aliceCookie = `${COOKIE}=${await sessionFor(alice.id)}`;
-const bobCookie = `${COOKIE}=${await sessionFor(bob.id)}`;
+const aliceCookie = alice.cookie;
+const bobCookie = bob.cookie;
 
 const get = (path: string, cookie = aliceCookie) =>
   fetch(`${ORIGIN}${path}`, { headers: { cookie }, redirect: "manual" });

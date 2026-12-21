@@ -2,7 +2,7 @@
 
 ## Transport and shape
 
-Streamable HTTP at `https://mcp.jotacular.com/mcp` — matching the sibling's shape (`https://mcp.kanninja.com/mcp`). OAuth 2.1 protected resource; see [06-auth.md](06-auth.md).
+Streamable HTTP at `https://mcp.jotacular.com` — matching the sibling's shape (`https://mcp.kanninja.com`). `/mcp` on that host is the same endpoint. OAuth 2.1 protected resource; see [06-auth.md](06-auth.md).
 
 The server is a **thin adapter**. Each handler resolves the actor from the token, calls one domain method, and formats the result. No SQL, no permission logic, no business rules live here.
 

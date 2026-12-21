@@ -27,7 +27,7 @@ An app shell is thin content and will never rank. A marketing page is a click aw
     jotacular.com          marketing site, and the hero is a REAL working canvas
     app.jotacular.com      the app. Canvas-first, no marketing, ever
     api.jotacular.com      REST v1, the Shortcuts endpoint
-    mcp.jotacular.com      MCP server + OAuth authorization server
+    mcp.jotacular.com      MCP server
 
 ### The hero is the product
 

@@ -6226,3 +6226,37 @@ sparx application code and stays in sparx.
 Jotacular is a change to wize-infrastructure, released there first. Nothing in
 this repo's own release changed. Entries above that say "the sparx repo" for
 Terraform or Caddy describe where those files were at the time.
+
+### ADR-139 — Better Auth signs in people and agents
+
+**Context.** Jotacular had two sign-ins of its own making. People used Auth.js with a
+signed cookie that no one could end. Agents used an OAuth 2.1 server written by hand
+in `packages/domain`: about 600 careful lines that we alone had to keep correct while
+the MCP authorization spec moved. WizeLens, ItsaDemo and kanNINJA had moved to one
+shared set-up, and a hole found in one is now fixed in all.
+
+**Decision.** `packages/auth` is Better Auth with `@better-auth/oauth-provider` and
+`@better-auth/cimd`, all on one exact version. The web app serves it and the MCP server
+checks tokens with it.
+
+- **A sign-in is always somebody in `users`.** `auth_users.id` IS `users.id`, found by
+  `google_sub`, so everybody kept their notes and nothing was copied across.
+- **An address never opens an account.** Google can give an old address to somebody
+  new. A new subject with a known address is refused rather than linked.
+- **Our part is the choice.** Which abilities, which spaces: `auth_mcp_grants`, read on
+  every call. The consent page, its words and its defaults did not change.
+- **Few doors.** Better Auth has dozens of endpoints. Five are on the internet, matched
+  on the parsed path. The rest are called on the server.
+- **A client's own site may be down.** Each token check looks the client up, and one
+  that is an https address is read from there. Its document is kept for an hour whatever
+  its headers say, and for a day when it cannot be read.
+- **A stolen refresh token ends its own connection.** Better Auth would end every
+  connection of that person with that client, and Claude has one id on all computers.
+- **The address is `https://mcp.jotacular.com`**, like the siblings. `/mcp` still works.
+
+**Consequences.** Everybody signed in once more, and every agent connected once more.
+Client ids of connected agents were carried over (migration 0042), so an agent finds
+its way back without being removed and added. The old tables (`oauth_clients`,
+`oauth_auth_codes`, `oauth_tokens`), and `/oauth/token` answering `invalid_grant`, stay
+for one release so a rollback works. A follow-up drops them. `AUTH_URL` is gone:
+`APP_URL` is the one origin.

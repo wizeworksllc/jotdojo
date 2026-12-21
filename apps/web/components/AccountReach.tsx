@@ -1,3 +1,4 @@
+import { mcpUrl } from "@jotacular/auth";
 import { CaptureTokens } from "./CaptureTokens";
 import { Connections } from "./Connections";
 import { ConnectToClaude } from "./ConnectToClaude";
@@ -22,12 +23,11 @@ export function AccountReach(
   },
 ) {
   const apiUrl = process.env.API_URL ?? "http://localhost:3401";
-  const mcpUrl = process.env.MCP_RESOURCE ?? "http://localhost:3402/mcp";
 
   return (
     <>
       <div className="mb-10">
-        <ConnectToClaude mcpUrl={mcpUrl} mayWrite={mayWrite} />
+        <ConnectToClaude mcpUrl={mcpUrl()} mayWrite={mayWrite} />
       </div>
 
       <div className="mb-10">

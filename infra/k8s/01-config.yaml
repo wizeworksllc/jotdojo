@@ -10,7 +10,7 @@
 #
 #   DATABASE_URL          the RESTRICTED jotacular_app role -- never the owner.
 #   DATABASE_ADMIN_URL    owner connection. Migrations only, never the app.
-#   AUTH_SECRET           NextAuth session signing key.
+#   AUTH_SECRET           Signs sessions and agents' requests. web and mcp share it.
 #   AUTH_GOOGLE_ID        Google OAuth client id.
 #   AUTH_GOOGLE_SECRET    Google OAuth client secret.
 #   AZURE_STORAGE_*       the blob account for ink, audio and renders.
@@ -53,33 +53,22 @@ data:
   # not redirect -- it forces every user to delete and reinstall. The apex is
   # parked on a static page until the marketing site lands in M3.
   #
-  # APP_URL is also the OAuth ISSUER (apps/web serves the AS metadata) and the
+  # APP_URL is also where people and agents sign in (Better Auth, under
+  # `/api/auth`), the ONLY host a sign-in comes back to (ADR-040), and the
   # origin in the note links apps/api hands back to Apple Shortcuts, so these
   # three move together or not at all.
   APP_URL: 'https://app.jotacular.com'
   API_URL: 'https://api.jotacular.com'
-
-  # AUTH_URL, not NEXTAUTH_URL: Auth.js v5 only trusts the incoming Host when
-  # AUTH_URL or AUTH_TRUST_HOST is set, and the v4 name is not on that list. Set
-  # to the v4 name in production it reads as configured and rejects every login.
-  #
-  # Pinning the ORIGIN is also the point rather than a side effect. ADR-040 has
-  # one deployment answering to three hostnames, and this is what stops a sign-in
-  # begun on the apex from issuing its callback there.
-  AUTH_URL: 'https://app.jotacular.com'
 
   # The apex. The same web deployment serves it, chosen by Host (ADR-040), so
   # this adds a Caddy block to the EXISTING backend rather than a fifth service.
   # `www.` is matched by the app itself and needs no separate entry here.
   SITE_URL: 'https://jotacular.com'
 
-  # RFC 8707 binds every MCP access token to this EXACT string. It has to equal
-  # what apps/mcp advertises and what the Caddy block routes, character for
-  # character -- a trailing slash or a missing `/mcp` mints tokens that validate
-  # as intended-for-someone-else, and the whole agent surface 401s with nothing
-  # in the logs pointing at a config value. This binding is also what stops a
-  # Jotacular token being replayed against another MCP server.
-  MCP_RESOURCE: 'https://mcp.jotacular.com/mcp'
+  # RFC 8707 binds every MCP access token to this address, which stops a
+  # Jotacular token being replayed against another MCP server. The bare host: it
+  # is what people are given, and `/mcp` on it is the same endpoint. ADR-139.
+  MCP_RESOURCE: 'https://mcp.jotacular.com'
 
   # --- ports ---------------------------------------------------------------
   # jotacular owns 3400-3409. Each Service publishes port 80 and targets these, so

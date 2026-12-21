@@ -4,17 +4,17 @@
  * The chain that has to hold before Claude can reach Jotacular is five hops long
  * and every hop is a URL one service asserts about another:
  *
- *   1. GET /mcp with no token       -> 401 + WWW-Authenticate: resource_metadata=...
+ *   1. GET it with no token         -> 401 + WWW-Authenticate: resource_metadata=...
  *   2. GET that metadata URL        -> { resource, authorization_servers: [as] }
- *   3. GET as/.well-known/oauth-authorization-server -> endpoints
+ *   3. GET the metadata of `as`, its path at the END (RFC 8414) -> endpoints
  *   4. every endpoint is on the issuer and actually answers
  *   5. the whole thing is https, because clients refuse plaintext
  *
  * When one of those URLs is wrong the client does not say so. It says the
  * server is unreachable, or it loops on authorization, or every tool call
  * returns 401 with no explanation -- because a token minted for
- * `http://localhost:3402/mcp` is simply not valid for
- * `https://something.trycloudflare.com/mcp`, and the audience check doing its
+ * `http://localhost:3402` is simply not valid for
+ * `https://something.trycloudflare.com`, and the audience check doing its
  * job looks identical to the server being broken.
  *
  * So: run this against localhost now, and against the tunnel or the cluster the
@@ -29,9 +29,8 @@
 // top-level await is legal.
 export {};
 
-const base = (process.argv[2] ?? process.env.MCP_RESOURCE ?? "http://localhost:3402/mcp")
+const mcpUrl = (process.argv[2] ?? process.env.MCP_RESOURCE ?? "http://localhost:3402")
   .replace(/\/+$/, "");
-const mcpUrl = base.endsWith("/mcp") ? base : `${base}/mcp`;
 const mcpOrigin = new URL(mcpUrl).origin;
 
 let failures = 0;
@@ -95,7 +94,7 @@ const prm = await prmRes.res.json() as { resource?: string; authorization_server
  * The audience trap, and the reason this script exists.
  *
  * `resource` is the value the client will send as the RFC 8707 resource
- * indicator, and the value the token is minted against. verifyAccessToken then
+ * indicator, and the value the token is minted against. The server then
  * compares it to the server's own MCP_RESOURCE. If the advertised `resource` is
  * not the URL the client actually reached, every authorized call fails a
  * confused-deputy check that is working perfectly -- and the client reports it
@@ -111,7 +110,8 @@ if (!as) process.exit(1);
 
 console.log("\nhop 3 -- authorization server metadata (RFC 8414)");
 
-const asMetaUrl = `${as.replace(/\/+$/, "")}/.well-known/oauth-authorization-server`;
+const issuer = new URL(as);
+const asMetaUrl = `${issuer.origin}/.well-known/oauth-authorization-server${issuer.pathname.replace(/\/+$/, "")}`;
 const asRes = await get(asMetaUrl);
 check(`AS metadata is fetchable at ${asMetaUrl}`, asRes.res?.ok === true,
   asRes.error ?? `status ${asRes.res?.status}`);
@@ -133,8 +133,8 @@ check("S256 PKCE is offered",
   Array.isArray(meta.code_challenge_methods_supported)
   && (meta.code_challenge_methods_supported as string[]).includes("S256"));
 
-check("resource indicators are advertised (RFC 8707)",
-  meta.resource_indicators_supported === true);
+check("a client may be its own https address (CIMD)",
+  meta.client_id_metadata_document_supported === true);
 
 console.log("\nhop 4 -- the endpoints it names");
 

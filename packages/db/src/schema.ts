@@ -14,6 +14,8 @@ export * from "./schema/content";
 export * from "./schema/pipeline";
 export * from "./schema/presence";
 export * from "./schema/capture";
+export * from "./schema/auth";
+export * from "./schema/auth-oauth";
 export * from "./schema/agents";
 export * from "./schema/invites";
 export * from "./schema/billing";
