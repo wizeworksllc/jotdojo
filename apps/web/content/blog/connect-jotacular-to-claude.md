@@ -20,7 +20,7 @@ know what the button does.
 ## The address
 
 ```
-https://mcp.jotacular.com/mcp
+https://mcp.jotacular.com
 ```
 
 ## Claude (web, desktop and mobile)
@@ -69,7 +69,7 @@ through plugins instead. Use the desktop app.
 From a terminal:
 
 ```bash
-claude mcp add --transport http jotacular https://mcp.jotacular.com/mcp
+claude mcp add --transport http jotacular https://mcp.jotacular.com
 ```
 
 Then run `/mcp` inside Claude Code and pick **Authenticate**. Your browser opens,

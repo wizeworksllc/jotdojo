@@ -1,4 +1,5 @@
-import { signIn } from "@/auth";
+import { devLoginAllowed } from "@jotacular/auth";
+import { signInAsDeveloper, signInWithGoogle } from "@/auth";
 import { signInProblem } from "@/lib/auth-callback";
 import { brand } from "@/lib/brand";
 import { Wordmark } from "@/components/Brand";
@@ -49,7 +50,7 @@ export default async function SignIn(
       <form
         action={async () => {
           "use server";
-          await signIn("google", { redirectTo });
+          await signInWithGoogle(redirectTo);
         }}
       >
         <button type="submit" className="btn btn-primary">
@@ -57,15 +58,12 @@ export default async function SignIn(
         </button>
       </form>
 
-      {process.env.ALLOW_DEV_LOGIN === "true" && process.env.NODE_ENV !== "production" && (
+      {devLoginAllowed() && (
         <form
           className="flex w-full max-w-xs flex-col gap-2 border-t border-base-300 pt-6"
           action={async (formData: FormData) => {
             "use server";
-            await signIn("dev", {
-              email: String(formData.get("email") ?? ""),
-              redirectTo,
-            });
+            await signInAsDeveloper(String(formData.get("email") ?? ""), redirectTo);
           }}
         >
           <p className="text-xs jd-quiet">

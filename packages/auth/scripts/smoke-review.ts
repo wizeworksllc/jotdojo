@@ -12,13 +12,13 @@
  * Appending is the only way an agent touches a note now (ADR-070), so it is
  * what the inbox has to catch.
  */
-import { randomBytes, createHash } from "node:crypto";
 import {
-  upsertUserFromGoogle, asUser, createNote, getNote, appendToNote, defaultSpaceId,
-  registerClient, issueAuthCode, exchangeAuthCode, verifyAccessToken,
+  asUser, createNote, getNote, appendToNote, defaultSpaceId,
   listAgentChanges, revertRevision,
   applyBillingEvent,
-} from "../src/index";
+} from "@jotacular/domain";
+import { checkAgentToken } from "../src/index";
+import { auth, connectAgent, newClient, signInAs } from "../testing/index";
 
 let failures = 0;
 const check = (label: string, ok: boolean, detail?: string) => {
@@ -36,34 +36,20 @@ async function refused(label: string, code: string, fn: () => Promise<unknown>) 
   check(label, got === code, `expected code "${code}", got "${got}"`);
 }
 
-const RESOURCE = "https://mcp.jotacular.com/mcp";
-const REDIRECT = "https://claude.ai/api/mcp/auth_callback";
-const verifier = randomBytes(32).toString("base64url");
-const challenge = createHash("sha256").update(verifier).digest("base64url");
-
 const stamp = Date.now();
-const u = await upsertUserFromGoogle({
+const browser = await signInAs({
   googleSub: `rev-${stamp}`, email: `rev-${stamp}@example.test`, displayName: "Reviewer",
 });
-const person = asUser(u.id);
+const person = asUser(browser.userId);
 const space = await defaultSpaceId(person);
-
-const other = await upsertUserFromGoogle({
+const stranger = asUser((await signInAs({
   googleSub: `rev-o-${stamp}`, email: `rev-o-${stamp}@example.test`, displayName: "Other",
-});
-const stranger = asUser(other.id);
+})).userId);
 
 // A real connection, with the append scope granted for this space.
-const client = await registerClient({ client_name: "Claude (review)", redirect_uris: [REDIRECT] });
-const code = await issueAuthCode({
-  actor: person, clientId: client.client_id, redirectUri: REDIRECT, codeChallenge: challenge,
-  scopes: ["notes:read", "notes:append"], spaceIds: [space], resource: RESOURCE,
-});
-const tokens = await exchangeAuthCode({
-  code, codeVerifier: verifier, clientId: client.client_id,
-  redirectUri: REDIRECT, resource: RESOURCE,
-});
-const checked = await verifyAccessToken(tokens.access_token, RESOURCE);
+const tokens = await connectAgent(browser, await newClient("Claude (review)"),
+  { scopes: ["notes:read", "notes:append"], spaceIds: [space] });
+const checked = await checkAgentToken(auth, tokens.access_token);
 if (!checked.ok) throw new Error(`could not mint an agent actor: ${checked.why}`);
 const agent = checked.actor;
 

@@ -34,7 +34,7 @@ const config: NextConfig = {
   },
 
   // The domain and db packages ship as TypeScript source, not built output.
-  transpilePackages: ["@jotacular/domain", "@jotacular/db"],
+  transpilePackages: ["@jotacular/auth", "@jotacular/domain", "@jotacular/db"],
   // Neither of these may be bundled into the server build. postgres-js breaks
   // when it is; sharp is a platform-specific native binary, reached only from
   // the export routes through `@jotacular/ink-render/raster`. ADR-067.
@@ -54,6 +54,11 @@ const config: NextConfig = {
     return [
       {
         source: "/.well-known/oauth-authorization-server",
+        destination: "/api/well-known/oauth-authorization-server",
+      },
+      {
+        // The issuer is `<app>/api/auth`, and RFC 8414 puts its path at the end.
+        source: "/.well-known/oauth-authorization-server/api/auth",
         destination: "/api/well-known/oauth-authorization-server",
       },
       {

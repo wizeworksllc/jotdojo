@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { revokeConnectionAction } from "@/app/actions";
-import type { Connection } from "@jotacular/domain";
+import type { Connection } from "@jotacular/auth";
 
 /**
  * Every agent that can reach your notes, and the button that stops it.
@@ -57,9 +57,9 @@ export function Connections({ connections }: { connections: Connection[] }) {
 
       <ul className="flex flex-col gap-3">
         {connections.map((c) => (
-          <li key={c.clientId} className="rounded-lg border p-4">
+          <li key={c.id} className="rounded-lg border p-4">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="font-medium">{c.clientName ?? c.clientId}</span>
+              <span className="font-medium">{c.clientName ?? "An application"}</span>
               <span className="text-xs jd-quiet">
                 connected {c.createdAt.toLocaleDateString()} · {lastUsed(c.lastUsedAt)}
               </span>
@@ -80,7 +80,7 @@ export function Connections({ connections }: { connections: Connection[] }) {
             </p>
 
             <div className="mt-3">
-              {confirming === c.clientId ? (
+              {confirming === c.id ? (
                 <div className="flex items-center gap-2">
                   <span className="text-sm">Disconnect {c.clientName ?? "this agent"}?</span>
                   <button
@@ -88,7 +88,7 @@ export function Connections({ connections }: { connections: Connection[] }) {
                     className="btn btn-sm btn-error"
                     disabled={pending}
                     onClick={() => startTransition(async () => {
-                      await revokeConnectionAction(c.clientId);
+                      await revokeConnectionAction(c.id);
                       setConfirming(null);
                     })}
                   >
@@ -106,7 +106,7 @@ export function Connections({ connections }: { connections: Connection[] }) {
                 <button
                   type="button"
                   className="btn btn-sm btn-ghost"
-                  onClick={() => setConfirming(c.clientId)}
+                  onClick={() => setConfirming(c.id)}
                 >
                   Disconnect
                 </button>

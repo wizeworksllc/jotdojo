@@ -4,12 +4,13 @@ import { revalidatePath } from "next/cache";
 import {
   createNote, saveNote, listNotes, searchNotes, defaultSpaceId, setToolbarSide,
   createCaptureToken, listCaptureTokens, revokeCaptureToken, listSpaces,
-  listConnections, revokeConnection, setTriage, listNoteComments, resolveComment,
+  setTriage, listNoteComments, resolveComment,
   commentOnNote, type CommentView,
   ensureInkBlock, appendStrokes, getInk, correctTranscript,
   assertAnonRoom, assertAnonInkRoom, AnonLimit, ANON_MAX_CHARS,
   RevisionConflict, type NoteSummary, type ListedNote, type CaptureTokenSummary,
 } from "@jotacular/domain";
+import { listConnections, revokeConnection } from "@jotacular/auth";
 import { requireActor, captureActor } from "@/lib/session";
 
 export type SaveResult =
@@ -111,8 +112,8 @@ export async function listConnectionsAction() {
   return listConnections(await requireActor());
 }
 
-export async function revokeConnectionAction(clientId: string): Promise<void> {
-  await revokeConnection(await requireActor(), clientId);
+export async function revokeConnectionAction(id: string): Promise<void> {
+  await revokeConnection(await requireActor(), id);
   revalidatePath("/account");
 }
 

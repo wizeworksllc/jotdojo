@@ -1,84 +1,49 @@
-import NextAuth, { type NextAuthResult } from "next-auth";
-import Google from "next-auth/providers/google";
-import Credentials from "next-auth/providers/credentials";
-import { upsertUserFromGoogle } from "@jotacular/domain";
-import { logAuthError } from "@/lib/auth-log";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { nextCookies } from "better-auth/next-js";
+import { appUrl, createAuth, type Auth } from "@jotacular/auth";
 
-/** Dev-only sign-in for local work before Google OAuth is configured. Never added when
- *  NODE_ENV is production, so no environment variable can switch it on in a deployment. */
-const DEV_LOGIN =
-  process.env.ALLOW_DEV_LOGIN === "true" && process.env.NODE_ENV !== "production";
+let server: Auth | undefined;
 
-if (process.env.ALLOW_DEV_LOGIN === "true" && process.env.NODE_ENV === "production") {
-  console.error(
-    "[auth] ALLOW_DEV_LOGIN is set but NODE_ENV=production, so it has been ignored. Remove it from the production environment.",
-  );
+/** Better Auth, made on first use: a build has no database and no secret. ADR-139. */
+export const authServer = (): Auth => (server ??= createAuth([nextCookies()]));
+
+export type SignedIn = {
+  user: { id: string; name: string; email: string; image?: string | null };
+};
+
+/** Who is signed in, or null. Only an action may renew the session: a page cannot set the
+ *  cookie, and a session renewed without its cookie still ends for the person. */
+export async function auth(): Promise<SignedIn | null> {
+  const sent = await headers();
+  return authServer().api.getSession({
+    headers: sent, query: { disableRefresh: !sent.has("next-action") },
+  });
 }
 
-const nextAuth = NextAuth({
-  providers: [
-    Google,
-    ...(DEV_LOGIN
-      ? [
-          Credentials({
-            id: "dev",
-            name: "Developer sign-in",
-            credentials: { email: { label: "Email", type: "email" } },
-            async authorize(credentials) {
-              const email = String(credentials?.email ?? "").trim().toLowerCase();
-              if (!email.includes("@")) return null;
-              // Namespaced subject so a dev account can never collide with a
-              // real Google identity for the same address.
-              const { id } = await upsertUserFromGoogle({
-                googleSub: `dev:${email}`,
-                email,
-                displayName: email.split("@")[0] ?? email,
-              });
-              return { id, email, name: email.split("@")[0] ?? email };
-            },
-          }),
-        ]
-      : []),
-  ],
-  session: { strategy: "jwt" },
-  logger: { error: logAuthError },
-  // One page for both: without `error`, a failed sign-in ends on Auth.js's own HTTP 500 page.
-  pages: { signIn: "/signin", error: "/signin" },
-  callbacks: {
-    async jwt({ token, account, profile, user }) {
-      // Dev provider: authorize() already resolved our user id.
-      if (account?.provider === "dev" && user?.id) {
-        token.jotacularUserId = user.id;
-        return token;
-      }
-      if (account && profile?.sub) {
-        const { id } = await upsertUserFromGoogle({
-          googleSub: profile.sub,
-          email: String(profile.email),
-          displayName: profile.name ?? null,
-          avatarUrl: (profile as { picture?: string }).picture ?? null,
-        });
-        token.jotacularUserId = id;
-      }
-      return token;
-    },
-    async session({ session, token }) {
-      if (token.jotacularUserId) {
-        session.user.id = token.jotacularUserId as string;
-      }
-      return session;
-    },
-  },
-});
+/** Where a sign-in ends, on this host. Absolute, so any path of ours passes the origin check. */
+const here = (path: string) => new URL(path, appUrl()).toString();
 
-/** Named types, because pnpm's strict layout makes next-auth's inferred ones unnameable (TS2742). */
-export const handlers: NextAuthResult["handlers"] = nextAuth.handlers;
-export const signIn: NextAuthResult["signIn"] = nextAuth.signIn;
-export const signOut: NextAuthResult["signOut"] = nextAuth.signOut;
-export const auth: NextAuthResult["auth"] = nextAuth.auth;
+export async function signInWithGoogle(next: string): Promise<never> {
+  const failed = new URLSearchParams(next === "/" ? {} : { next });
+  const { url } = await authServer().api.signInSocial({
+    headers: await headers(),
+    body: {
+      provider: "google",
+      callbackURL: here(next),
+      errorCallbackURL: here(`/signin?${failed}`),
+    },
+  });
+  redirect(url ?? "/signin?error=unavailable");
+}
 
-declare module "next-auth" {
-  interface Session {
-    user: { id: string; name?: string | null; email?: string | null; image?: string | null };
-  }
+/** Local work only. The endpoint does not exist in production. */
+export async function signInAsDeveloper(email: string, next: string): Promise<never> {
+  await authServer().api.devSignIn({ headers: await headers(), body: { email } });
+  redirect(next);
+}
+
+export async function signOut(): Promise<never> {
+  await authServer().api.signOut({ headers: await headers() });
+  redirect("/signin");
 }

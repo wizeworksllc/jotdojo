@@ -357,7 +357,7 @@ the worst possible place for a hover-only affordance.
 | The apex — `http://jotacular.localhost:3400` | 3400 | The marketing site. **The first door.** |
 | The app — `http://localhost:3400` | 3400 | The canvas, account, sign-in, everything a person touches |
 | Capture API | 3401 | The iOS Shortcut and the Android share target land here. Drive it the way the Shortcut does, never with bare `curl` to prove a feature works |
-| MCP server | 3402 | What the agent sees. `MCP_RESOURCE` is `http://localhost:3402/mcp` |
+| MCP server | 3402 | What the agent sees. `MCP_RESOURCE` is `http://localhost:3402` |
 | Worker | — | Recognition, embedding, re-reading, triage. No port. Watch its stdout |
 | Postgres | 5433 | Read-only verification |
 

@@ -1,0 +1,32 @@
+{
+  "name": "@jotacular/auth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./testing/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "smoke:google": "dotenv -e ../../.env -- tsx scripts/smoke-google.ts",
+    "smoke:oauth": "dotenv -e ../../.env -- tsx scripts/smoke-oauth.ts",
+    "smoke:review": "dotenv -e ../../.env -- tsx scripts/smoke-review.ts"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "1.7.30",
+    "@better-auth/oauth-provider": "1.7.30",
+    "@jotacular/db": "workspace:*",
+    "@jotacular/domain": "workspace:*",
+    "better-auth": "1.7.30",
+    "drizzle-orm": "^0.45.2",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}

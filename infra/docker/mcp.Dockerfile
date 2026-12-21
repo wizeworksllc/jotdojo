@@ -6,13 +6,10 @@
 # Same runtime-tsx shape as api.Dockerfile, and the same reasoning: `pnpm start`
 # is `tsx src/index.ts`, so the image ships source rather than a build output.
 #
-# MCP_RESOURCE IS NOT OPTIONAL IN PRODUCTION. apps/mcp/src/index.ts defaults it
-# to `http://localhost:${PORT}/mcp`, which is correct for a laptop and wrong
-# everywhere else: RFC 8707 binds every issued access token to that literal
-# string, so a deployment still advertising localhost mints tokens that no client
-# can successfully present. It must be set to the public origin the Caddy block
-# routes -- `https://mcp.jotacular.com/mcp` -- and it must match character for
-# character. See infra/k8s/config.yaml.
+# MCP_RESOURCE, APP_URL AND AUTH_SECRET ARE NOT OPTIONAL IN PRODUCTION. The first
+# is the public address, `https://mcp.jotacular.com`: tokens are bound to it
+# (RFC 8707), and the default of localhost is right only on a laptop. The second
+# is where people sign in, and the third must be the web app's. ADR-139.
 #
 # THIS IMAGE RENDERS INK, so it carries `sharp` (ADR-062, `view_note`). `sharp`
 # ships prebuilt native binaries per libc, and the musl builds Alpine needs are
@@ -43,6 +40,7 @@ COPY apps/api/package.json apps/api/
 COPY apps/mcp/package.json apps/mcp/
 COPY apps/web/package.json apps/web/
 COPY apps/worker/package.json apps/worker/
+COPY packages/auth/package.json packages/auth/
 COPY packages/billing/package.json packages/billing/
 COPY packages/db/package.json packages/db/
 COPY packages/domain/package.json packages/domain/
@@ -75,6 +73,8 @@ COPY --chown=jotacular:nodejs apps/mcp ./apps/mcp
 # starts and then dies on the first query with "Cannot find package 'postgres'"
 # -- imported from a file that is present, in a package that is present, which is
 # what makes it read like a dependency bug rather than a missing directory.
+COPY --from=deps --chown=jotacular:nodejs /repo/packages/auth/node_modules ./packages/auth/node_modules
+COPY --chown=jotacular:nodejs packages/auth ./packages/auth
 COPY --from=deps --chown=jotacular:nodejs /repo/packages/billing/node_modules ./packages/billing/node_modules
 COPY --chown=jotacular:nodejs packages/billing ./packages/billing
 COPY --from=deps --chown=jotacular:nodejs /repo/packages/db/node_modules ./packages/db/node_modules

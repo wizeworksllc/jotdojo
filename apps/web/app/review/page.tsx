@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /**
  * What agents have done to your notes. ADR-004, ADR-037, issue 029.
  *
- * `/oauth/authorize` promises "nothing an agent does to your notes is
+ * `/oauth/consent` promises "nothing an agent does to your notes is
  * permanent", and until this page existed that promise had nowhere to land:
  * `listAgentChanges` and `revertRevision` were complete, tested and called only
  * by a smoke script.

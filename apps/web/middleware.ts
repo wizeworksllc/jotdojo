@@ -42,7 +42,7 @@ const SITE_PREFIX = "/site";
  * precisely the button a clickjack wants. Only a `SameSite=Lax` session cookie
  * stood in the way, and that is a default rather than a defence. Issue 018.
  */
-const NO_FRAME = /^\/oauth\/authorize/;
+const NO_FRAME = /^\/oauth\//;
 
 /** Both headers on purpose: `frame-ancestors` is the standard and wins where it
  *  is understood, and `X-Frame-Options` is what older browsers still read. */
@@ -54,12 +54,12 @@ function neverFramed(res: NextResponse): NextResponse {
 
 export function middleware(req: NextRequest): NextResponse {
   const { pathname } = req.nextUrl;
-  if (NO_FRAME.test(pathname)) return neverFramed(NextResponse.next());
   if (PASSTHROUGH.test(pathname)) return NextResponse.next();
 
   // What the browser asked for, for the auth guard to redirect back to.
   const request = { headers: new Headers(req.headers) };
   request.headers.set(PATH_HEADER, pathname + req.nextUrl.search);
+  if (NO_FRAME.test(pathname)) return neverFramed(NextResponse.next({ request }));
 
   if (!isMarketingHost(requestHost(req.headers))) return NextResponse.next({ request });
 

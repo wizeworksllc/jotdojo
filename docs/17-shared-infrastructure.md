@@ -266,7 +266,7 @@ namespace is part of the address and is the half that moved in the rename:
 | `www.jotacular.com` | `web.jotacular.svc.cluster.local:80` | the same, matched by the app (ADR-040) |
 | `app.jotacular.com` | `web.jotacular.svc.cluster.local:80` | **the app.** Never the apex — ADR-010, ADR-018 |
 | `api.jotacular.com` | `api.jotacular.svc.cluster.local:80` | REST v1, the Shortcuts endpoint |
-| `mcp.jotacular.com` | `mcp.jotacular.svc.cluster.local:80` | MCP + the OAuth authorization server |
+| `mcp.jotacular.com` | `mcp.jotacular.svc.cluster.local:80` | MCP. Agents sign in at `app.` (ADR-139) |
 
 **Check the namespace, not just the hostname.** A block can name
 `jotacular.com` and still proxy to `web.jotdojo.svc.cluster.local` — that is
@@ -319,8 +319,8 @@ release.
       and that `app.` is in the `domain-check.ts` allow-list. Without it the app
       is unreachable while the marketing site loads perfectly, which reads as a
       DNS problem and is not one.
-- [ ] Confirm `MCP_RESOURCE` is exactly `https://mcp.jotacular.com/mcp` — RFC 8707
-      binds every access token to that literal string.
+- [ ] Confirm `MCP_RESOURCE` is `https://mcp.jotacular.com` — RFC 8707 binds every
+      access token to that address.
 - [ ] If the deployment takes money: register the Stripe webhook at
       `https://app.jotacular.com/api/billing/webhook`, subscribed to
       `customer.subscription.created`, `.updated` and `.deleted` — those three

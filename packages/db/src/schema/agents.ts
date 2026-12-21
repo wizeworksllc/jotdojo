@@ -1,7 +1,11 @@
-/** OAuth 2.1 and the MCP client registry. Two client identifiers, kept distinct (ADR-021). */
-import { pgTable, uuid, text, timestamp, jsonb, primaryKey, index, uniqueIndex } from "drizzle-orm/pg-core";
+/** The agents a person let in, and what each may do. ADR-021, ADR-139. */
+import { pgTable, uuid, text, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { spaces, users } from "./identity";
+import { authUsers } from "./auth";
+import { authOauthClients } from "./auth-oauth";
 
+/** One person's link to one application. Comments and revisions name this row, so it stays
+ *  after a disconnect. */
 export const mcpClients = pgTable("mcp_clients", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -22,52 +26,23 @@ export const mcpGrants = pgTable("mcp_grants", {
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
 }, (t) => [uniqueIndex("mcp_grants_client_space_idx").on(t.mcpClientId, t.spaceId)]);
 
-export const oauthClients = pgTable("oauth_clients", {
+/** What one person let one agent do. THIS is the permission, read again on every call: consents
+ *  and tokens only point here, through `reference_id`. */
+export const authMcpGrants = pgTable("auth_mcp_grants", {
   id: uuid("id").primaryKey().defaultRandom(),
-  clientId: text("client_id").notNull().unique(),
-  clientName: text("client_name"),
-  redirectUris: text("redirect_uris").array().notNull().default([]),
-  registrationSource: text("registration_source").notNull(),
-  metadata: jsonb("metadata"),
+  userId: uuid("user_id").notNull().references(() => authUsers.id, { onDelete: "cascade" }),
+  clientId: text("client_id").notNull()
+    .references(() => authOauthClients.clientId, { onDelete: "cascade" }),
+  /** The browser session that approved it. A grant outlives a sign-out. */
+  sessionId: text("session_id").notNull(),
+  mcpClientId: uuid("mcp_client_id").notNull()
+    .references(() => mcpClients.id, { onDelete: "cascade" }),
+  scopes: text("scopes").array().notNull(),
+  spaceIds: uuid("space_ids").array().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
-export const oauthAuthCodes = pgTable("oauth_auth_codes", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  codeHash: text("code_hash").notNull().unique(),
-  clientId: text("client_id").notNull(),
-  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  redirectUri: text("redirect_uri").notNull(),
-  codeChallenge: text("code_challenge").notNull(),
-  scopes: text("scopes").array().notNull().default([]),
-  spaceIds: uuid("space_ids").array().notNull().default([]),
-  /** RFC 8707 resource indicator, re-checked at the token endpoint. */
-  resource: text("resource").notNull(),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  usedAt: timestamp("used_at", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
-export const oauthTokens = pgTable("oauth_tokens", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  tokenHash: text("token_hash").notNull().unique(),
-  kind: text("kind").notNull(),
-  clientId: text("client_id").notNull(),
-  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  scopes: text("scopes").array().notNull().default([]),
-  spaceIds: uuid("space_ids").array().notNull().default([]),
-  audience: text("audience").notNull(),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  revokedAt: timestamp("revoked_at", { withTimezone: true }),
-  rotatedFrom: uuid("rotated_from"),
-  familyId: uuid("family_id").notNull(),
-  /** mcp_clients.id -- this user's connection to the application. */
-  mcpClientId: uuid("mcp_client_id"),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
-  index("oauth_tokens_user_idx").on(t.userId, t.kind),
-  index("oauth_tokens_family_idx").on(t.familyId),
+  index("auth_mcp_grants_user_id_idx").on(t.userId),
+  index("auth_mcp_grants_client_id_idx").on(t.clientId),
+  index("auth_mcp_grants_session_id_idx").on(t.sessionId),
 ]);
-
-export type OAuthClient = typeof oauthClients.$inferSelect;

@@ -16,9 +16,9 @@
  *
  * Needs the web server running on WEB_ORIGIN (default http://localhost:3400).
  */
-import { encode } from "@auth/core/jwt";
+import { signInAs } from "@jotacular/auth/testing";
 import {
-  upsertUserFromGoogle, asUser, createNote, defaultSpaceId,
+  asUser, createNote, defaultSpaceId,
   createInkBlock, appendStrokes, type Stroke,
 } from "@jotacular/domain";
 
@@ -29,23 +29,14 @@ const check = (label: string, ok: boolean, detail?: string) => {
 };
 
 const ORIGIN = process.env.WEB_ORIGIN ?? "http://localhost:3400";
-/** Auth.js derives the encryption key from the secret AND the cookie name. */
-const COOKIE = "authjs.session-token";
-
-const secret = process.env.AUTH_SECRET;
-if (!secret) throw new Error("AUTH_SECRET is not set; the session cookie cannot be signed");
 
 const stamp = Date.now();
-const user = await upsertUserFromGoogle({
+const { userId, cookie } = await signInAs({
   googleSub: `lhttp-${stamp}`, email: `lh-${stamp}@example.test`, displayName: "Wren",
 });
-const actor = asUser(user.id);
+const actor = asUser(userId);
 const note = await createNote(actor, await defaultSpaceId(actor), "watched from elsewhere");
 const ink = await createInkBlock(actor, note.id, { w: 800, h: 600 });
-
-const token = await encode({
-  salt: COOKIE, secret, token: { jotacularUserId: user.id, sub: user.id },
-});
 
 console.log("\nwho may open a stream");
 
@@ -54,7 +45,7 @@ check("an unauthenticated request is refused", anonymous.status === 401);
 await anonymous.body?.cancel();
 
 const missing = await fetch(`${ORIGIN}/api/live/00000000-0000-0000-0000-000000000000`, {
-  headers: { cookie: `${COOKIE}=${token}` },
+  headers: { cookie },
 });
 check("a note this person cannot reach is a 404", missing.status === 404);
 await missing.body?.cancel();
@@ -62,7 +53,7 @@ await missing.body?.cancel();
 console.log("\nthe stream itself");
 
 const stream = await fetch(`${ORIGIN}/api/live/${note.id}`, {
-  headers: { cookie: `${COOKIE}=${token}`, accept: "text/event-stream" },
+  headers: { cookie, accept: "text/event-stream" },
 });
 check("the stream opens", stream.status === 200);
 check("...as an event stream",
